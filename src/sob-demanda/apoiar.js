@@ -13,7 +13,7 @@
       + '<p>O Geração Eleita é gratuito, sem anúncios, e não vende seus dados. Quem mantém são voluntários da igreja.</p></div>'
       + CC.tituloSecao('Nossa loja')
       + '<div class="apoiar-pix apoiar-loja">'
-      + '<p>Na loja do Geração Eleita você encontra os produtos do ministério. Cada compra ajuda a manter o app no ar.</p>'
+      + '<p>Na loja você encontra as roupas da nossa marca. Cada compra ajuda a manter o app no ar.</p>'
       + '<div class="acoes"><a class="botao" data-loja href="' + LOJA + '" target="_blank" rel="noopener">Abrir a loja</a></div>'
       + '<p class="passo-dica pequena">A loja abre fora do app, em store.geracaoeleita.app.</p>'
       + '</div>'
