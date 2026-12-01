@@ -389,8 +389,8 @@ secao('peças sob demanda');
     // no index ficam o esqueleto do catálogo, a fusão (02-estado.js) e as cascas
     ['cartas-regras', 'CARTAS_REGRAS', 'PESO_NOVA_ATUAL', '', 'a regra das cartas'],
     ['album', 'ALBUM_CARTAS', 'album-sem-arte', '', 'o álbum das cartas'],
-    // a casca (09d-apoiar.js) fica no index: a tela com o Pix sai
-    ['apoiar', 'APOIAR_TELA', 'br.gov.bcb.pix', '', 'a tela de Apoiar o app'],
+    // a casca (09d-apoiar.js) fica no index: a tela com o link da loja sai
+    ['apoiar', 'APOIAR_TELA', 'store.geracaoeleita.app', '', 'a tela de Apoiar o app'],
     ['historia', 'HISTORIA_TELA', 'campo-historia-', '', 'Minha história com Deus'],
     // a tela do dia lido (depois de ler): a casca e a lição ficam em 04-licao.js
     ['dia-lido', 'DIA_LIDO', 'cc.diaLido.abertos', '', 'a tela do dia lido'],

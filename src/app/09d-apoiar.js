@@ -1,4 +1,4 @@
-/* A casca de Apoiar o app (#/apoiar): a tela com o Pix mora na peça sob demanda "apoiar"
+/* A casca de Apoiar o app (#/apoiar): a tela com o link da loja mora na peça sob demanda "apoiar"
    (src/sob-demanda/apoiar.js, CC.apoiarTela), porque o index.html tem piso de folga. */
 (function (CC) {
   'use strict';

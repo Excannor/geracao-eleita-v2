@@ -1,6 +1,6 @@
 // As peças sob demanda (src/sob-demanda/, pedidas por CC.pedirPeca) num Chrome sem interface,
 // com contas criadas pela API num servidor próprio:
-//   - o gerador de QR: o Pix e o convite desenham o código depois que o gerador chega; sem rede
+//   - o gerador de QR: uma folha com QR e o convite desenham o código depois que o gerador chega; sem rede
 //     na primeira vez, o lugar do código diz "Sem conexão. Tente de novo." e o botão tenta de
 //     novo; depois de uma vez, o código sai sem rede;
 //   - a tela do mapa: a barra e o nome aparecem na hora; sem rede na primeira vez, o recado
@@ -133,10 +133,11 @@ ok(await av('typeof window.qrcode === "undefined" && typeof window.QR_GERADOR ==
 // ---------- o gerador de QR ----------
 // Primeira vez sem rede: o lugar do código vira o recado com o "Tentar de novo".
 await av('location.hash = "#/apoiar"');
-ok(await esperar('!!' + q('[data-qr-pix]')), 'a tela de apoiar abre');
+ok(await esperar('!!' + q('[data-loja]')), 'a tela de apoiar abre');
 await semRede(true);
-await clicar('[data-qr-pix]');
-ok(await esperar('!!' + q('.folha .qr-convite.falhou'), 6000), 'sem rede na primeira vez, o QR do Pix não some em silêncio');
+// a tela de apoiar não tem mais QR (o Pix virou o link da loja): uma folha qualquer com CC.qr
+await av('CC.folha("<h3>QR</h3>" + CC.qr("https://geracaoeleita.app/", "QR de teste"), { rotulo: "QR de teste" }); 1');
+ok(await esperar('!!' + q('.folha .qr-convite.falhou'), 6000), 'sem rede na primeira vez, o QR não some em silêncio');
 ok(await av(q('.folha .qr-erro') + '?.textContent === "Sem conexão. Tente de novo." && !!' + q('.folha [data-qr-tentar]')), 'o recado diz "Sem conexão. Tente de novo." e tem o botão');
 await semRede(false);
 await clicar('.folha [data-qr-tentar]');
@@ -195,9 +196,9 @@ await semRede(true);
 await cmd('Page.reload');
 ok(await esperar('!!window.CC && !!document.querySelector("#conteudo")', 15000), 'sem rede, o app abre');
 await av('location.hash = "#/apoiar"');
-await esperar('!!' + q('[data-qr-pix]'));
-await clicar('[data-qr-pix]');
-ok(await esperar('!!' + q('.folha .qr-convite svg'), 8000), 'sem rede, o QR do Pix sai do gerador guardado');
+ok(await esperar('!!' + q('[data-loja]') + ' && ' + q('[data-loja]') + '.href.startsWith("https://store.geracaoeleita.app")', 8000), 'sem rede, a tela de apoiar abre com o link da loja');
+await av('CC.folha("<h3>QR</h3>" + CC.qr("https://geracaoeleita.app/", "QR de teste"), { rotulo: "QR de teste" }); 1');
+ok(await esperar('!!' + q('.folha .qr-convite svg'), 8000), 'sem rede, o QR sai do gerador guardado');
 await fecharFolha();
 await av('location.hash = "#/mapa/isaias"');
 ok(await esperar('document.querySelectorAll(".mapa .mapa-ramo").length >= 3', 10000), 'sem rede, o mapa já aberto uma vez sai da tela guardada');
