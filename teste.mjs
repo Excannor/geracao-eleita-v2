@@ -4238,7 +4238,9 @@ secao('cofre das anotações (cofre.mjs e servidor)');
     // R2.2b: o dia 0 no servidor: uma data forjada fora da janela vira hoje, e a que já está gravada
     // não muda
     {
-      const hojeZ = CC.hojeIso();
+      // o "hoje" do servidor é o do fuso da conta (padrão: São Paulo), não o do processo do
+      // teste: entre 21h e meia-noite de Brasília, o dia em UTC já é o seguinte
+      const hojeZ = hojeNoFuso(FUSO_PADRAO);
       await pedir('/api/estado', { ...cheio, atualizadoEm: Date.now() + 3300, diaZero: '2020-01-05' }, ana, 'PUT');
       const z1 = (await (await pedir('/api/estado', null, ana)).json()).diaZero;
       checar(z1 === hojeZ, 'no servidor, um dia 0 fora da janela de atraso entra como hoje (' + z1 + ')');
