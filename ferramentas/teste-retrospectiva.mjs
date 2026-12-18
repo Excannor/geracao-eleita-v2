@@ -206,29 +206,137 @@ try {
     await av('document.querySelector("[data-calendario]").scrollIntoView({ block: "start" }); scrollBy(0, -90); 1');
     await capturar('r3.4-juntos-entrada-' + tema);
     await av(q('[data-entrada-ano-celula]') + '.click(); 1');
-    ok(await esperar(q('[data-meu-ano]'), 12000), 'a entrada abre a retrospectiva');
-    const meu = (await texto('[data-meu-ano]')).replace(/ /g, ' ');
-    ok(/40dias do plano lidos/.test(meu) && /1dia com a Palavra/.test(meu) && /3livros terminados/.test(meu) && /4temporadas concluídas/.test(meu) && /Livros terminados: Gênesis, Êxodo, Mateus\./.test(meu) && semExagero(meu),
+    ok(await esperar(q('[data-retro] .retro-cartao.ativo'), 12000), 'a entrada abre a retrospectiva, em cartões de tela cheia');
+    const meu = (await texto('[data-meu-ano]')).replace(/ /g, ' ');
+    const ids = await av('[...document.querySelectorAll("[data-retro] .retro-cartao")].map((s) => s.dataset.cartao).join()');
+    ok(ids === 'abertura,dias,plano,capitulos,livros,temporadas,cartas,celula,resumo',
+      'os cartões da Ana são só os que têm o que mostrar: sem mês, dia da semana e sequência com 1 data, sem versículos (' + ids + ')');
+    ok(/40dias do plano lidos/.test(meu) && /1dia com a Palavra/.test(meu) && /3livros terminados/.test(meu) && /4temporadas concluídas/.test(meu) && /GênesisÊxodoMateus/.test(meu) && semExagero(meu),
       'o ano da Ana: só os números dela (40 dias do plano, 1 dia com a Palavra, 4 temporadas; Gênesis, Êxodo e Mateus, na ordem da Bíblia) (' + meu.slice(0, 200) + ')');
-    // fase 1 da retrospectiva v2 (docs/fases/retrospectiva-v2.md): mais números, do estado do aparelho
-    ok(/\d+minutos de leitura, estimados/.test(meu) && /O primeiro dia com a Palavra em 2026 foi \d+º? de dezembro\./.test(meu) && /Neste ano você percorreu 10% do plano\./.test(meu)
-      && /O livro que você mais leu foi [^,]+, com \d+ capítulos\./.test(meu) && !/maior sequência/.test(meu) && !/dia da semana/.test(meu) && !/versículo|anotaç/.test(meu),
-    'o ano da Ana traz os minutos, o primeiro dia, o trecho do plano e o livro mais lido; sem sequência de 1 dia, sem dia da semana com 1 data e sem o que ela não tem (' + (await texto('[data-frases-ano]')) + ')');
-    ok(/Só você vê esta parte/.test(await texto('.folha-perfil')), 'a tela diz que só a pessoa vê o ano dela');
-    const cel = (await texto('[data-ano-celula]')).replace(/ /g, ' ');
+    ok(/\d+minutos de leitura, estimados/.test(meu) && /O primeiro foi \d+º? de dezembro\./.test(meu) && /Você percorreu 10% do plano\./.test(meu)
+      && /O que você mais leu foi [^,]+, com \d+ capítulos\./.test(meu) && /Cerca de \d+ horas de leitura, pela estimativa de cada dia\./.test(meu) && !/sequência|dia da semana|versículo|anotaç/.test(meu),
+    'o ano da Ana traz os minutos, o primeiro dia, o trecho do plano e o livro mais lido, e nada que ela não tem');
+    ok(/Contado no seu aparelho\. Só você vê\./.test(await texto('[data-cartao="abertura"]')), 'o primeiro cartão diz que só a pessoa vê o ano dela');
+    const cel = (await texto('[data-ano-celula]')).replace(/ /g, ' ');
     ok(/O ano da célula/.test(cel) && /Célula Videira/.test(cel) && /65dias do plano lidos, somando todos/.test(cel) && /6temporadas concluídas/.test(cel) && /4 pessoas contam hoje/.test(cel)
       && !/Bruno|Carla|Lucas/.test(cel) && !/encontro/.test(cel) && !/metas do calendário/.test(cel) && semExagero(cel),
     'o ano da célula: os números somados, sem nomes, sem zeros (' + cel + ')');
+    // a navegação: toque à direita avança, à esquerda volta, setas do teclado, barra de progresso, foco
+    const posicao = () => av('Number(document.querySelector("[data-retro]").dataset.pos)');
+    const tocar = async (x, y = 430) => {
+      for (const type of ['mousePressed', 'mouseReleased']) await cmd('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+      await dormir(250);
+    };
+    ok(await av('document.querySelectorAll("[data-progresso] i").length') === 9 && await av('document.querySelectorAll("[data-progresso] i.feito").length') === 1, 'a barra de progresso tem um traço por cartão, com o primeiro aceso');
+    await capturar('v2-ana-01-abertura-' + tema);
+    await tocar(320);
+    ok(await posicao() === 1 && await av('document.activeElement && document.activeElement.dataset.cartao') === 'dias' && await av('document.querySelectorAll("[data-progresso] i.feito").length') === 2,
+      'um toque à direita avança; o foco vai para o cartão novo (o leitor de tela lê o número e a frase)');
+    await capturar('v2-ana-02-dias-' + tema);
+    await tocar(40);
+    ok(await posicao() === 0, 'um toque à esquerda volta');
+    await cmd('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+    await cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+    await dormir(200);
+    ok(await posicao() === 1, 'a seta para a direita do teclado avança');
+    ok(await av('[...document.querySelectorAll("[data-retro] .retro-cartao")].every((s) => s.getAttribute("role") === "group" && document.getElementById(s.getAttribute("aria-labelledby")))')
+      && await av('!!document.querySelector("[data-fechar][aria-label=Fechar]") && !!document.querySelector("[data-proximo][aria-label]") && !!document.querySelector("[data-retro-aviso][aria-live]")'),
+    'para o leitor de tela: cada cartão tem nome, os botões têm rótulo e a troca de cartão é anunciada');
+    // contraste do número e das frases sobre o fundo de cada cartão (4,5 ou mais)
+    const contrastes = await av(`(() => {
+      const rgb = (c) => (c.match(/[\\d.]+/g) || []).slice(0, 3).map(Number);
+      const lum = (c) => { const [r, g, b] = rgb(c).map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+      const razao = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+      const raiz = document.querySelector('[data-retro]');
+      raiz.style.transition = 'none';
+      const saida = [];
+      for (const s of raiz.querySelectorAll('.retro-cartao')) {
+        raiz.dataset.fundo = [...s.classList].find((c) => c.startsWith('fundo-')).slice(6);
+        const fundo = getComputedStyle(raiz).backgroundColor;
+        for (const el of s.querySelectorAll('.retro-valor span, .retro-frase, .retro-rotulo, .retro-numeros span')) saida.push([s.dataset.cartao, razao(getComputedStyle(el).color, fundo)]);
+      }
+      raiz.style.transition = '';
+      return saida.filter(([, r]) => r < 4.5).map(([c, r]) => c + ' ' + r.toFixed(2)).join('; ') || 'ok';
+    })()`);
+    ok(contrastes === 'ok', 'o texto de todos os cartões tem contraste de 4,5 ou mais sobre o fundo (' + contrastes + ')');
+    await av('document.querySelector("[data-retro]").dataset.fundo = "salvia"; 1');
+    for (let i = 2; i < 9; i++) {
+      await av(q('[data-proximo]') + '.click(); 1');
+      await capturar('v2-ana-' + String(i + 1).padStart(2, '0') + '-' + await av('document.querySelector(".retro-cartao.ativo").dataset.cartao') + '-' + tema);
+    }
+    ok(await posicao() === 8 && await av(q('[data-proximo]') + '.disabled'), 'o último cartão é o resumo, e dali não se avança');
+    ok(await av('!!document.querySelector(".retro-cartao.ativo [data-story-meu]") && !!document.querySelector(".retro-cartao.ativo [data-retro-de-novo]")'), 'o resumo tem o botão da imagem para o story e o "Ver de novo"');
     ok(await av('document.documentElement.scrollWidth <= 390'), 'nada passa da largura da tela');
-    await capturar('r3.4-retrospectiva-' + tema, true);
-    await av('document.querySelector("[data-ano-celula]").scrollIntoView({ block: "start" }); scrollBy(0, -90); 1');
-    await capturar('r3.4-retrospectiva-celula-' + tema);
     // as imagens para story: geradas no aparelho
     ok(await salvarStory('{ titulo: "Meu ano na Palavra", ano: 2026, linhas: CC.retrospectiva.linhasMinhas(CC.retrospectiva.meuAno(2026)) }', 'r3.4-story-meu-ano'), 'a imagem "Meu ano na Palavra" sai do aparelho');
     ok(await salvarStory('{ titulo: "O ano da célula", sub: "Célula Videira", ano: 2026, linhas: CC.retrospectiva.linhasDaCelula(' + JSON.stringify(ano) + ') }', 'r3.4-story-ano-da-celula'), 'a imagem "O ano da célula" também');
     await av('window.__aviso = ""; const a = CC.avisar; CC.avisar = (t) => { window.__aviso = t; a(t); }; 1');
-    await av(q('[data-story-meu]') + '.click(); 1');
+    await av(q('.retro-cartao.ativo [data-story-meu]') + '.click(); 1');
     ok(await esperar('/Imagem baixada|Toque de novo/.test(window.__aviso)', 10000), 'o botão "Imagem para o story" gera a imagem (' + await av('window.__aviso') + ')');
+    await av(q('[data-retro-de-novo]') + '.click(); 1');
+    ok(await posicao() === 0, '"Ver de novo" volta ao primeiro cartão');
+    // movimento reduzido: nada anima
+    await cmd('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: tema === 'escuro' ? 'dark' : 'light' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await av(q('[data-proximo]') + '.click(); 1');
+    ok(await av('[...document.querySelectorAll(".retro-cartao.ativo .entra")].every((e) => getComputedStyle(e).animationName === "none")'), 'com movimento reduzido, os cartões entram sem animação');
+    await cmd('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: tema === 'escuro' ? 'dark' : 'light' }] });
+    ok(await av('getComputedStyle(document.querySelector(".retro-cartao.ativo .entra")).animationName') === 'retro-entra', 'sem a preferência, entram com a animação suave');
+    // um ano cheio (o estado montado aqui no aparelho): todos os cartões e os seus desenhos
+    await av(`(() => {
+      const ate = '2026-12-15';
+      const datas = [];
+      let d = '2026-01-05';
+      for (let i = 0; datas.length < 150 && d <= ate; i++) { if (new Date(d + 'T12:00:00Z').getUTCDay() === 3 || (i % 11 !== 6 && !(i > 60 && i % 3 === 1))) datas.push(d); d = CC.somaDias(d, 1); }
+      const lidos = datas.map((_, i) => i + 1);
+      const ms = (x) => new Date(x + 'T12:00:00').getTime();
+      const rico = { ...CC.estado(), lidos, marcadoEm: Object.fromEntries(lidos.map((n, i) => [n, datas[i]])), origens: { 3: 'papel', 9: 'papel', 40: 'papel' },
+        licoesEm: {}, conhecidos: {}, diaZero: '', diasComPalavra: [], reacesoEm: {},
+        cartas: { eventos: { 'bau:7': { em: ms('2026-01-12'), carta: 'a', raridade: 'linho' }, 'bau:14': { em: ms('2026-01-19'), carta: 'b', raridade: 'bronze' }, 'bau:21': { em: ms('2026-01-26'), carta: 'a', raridade: 'prata' }, 'bau:28': { em: ms('2026-02-02'), carta: 'c', raridade: 'ouro' } } },
+        marcas: { 'Salmos 23:1': { cor: 1, em: ms('2026-02-10') }, 'João 3:16': { cor: 2, em: ms('2026-04-01') } },
+        notas: { n1: { criadaEm: ms('2026-03-01'), versos: [] } } };
+      const orig = CC.estado;
+      CC.__estado = orig;
+      CC.estado = (o) => (o ? orig(o) : rico);
+      CC.__hojeRetro = CC.hojeIso;
+      CC.hojeIso = () => ate;
+      CC.redesenhar();
+      return 1;
+    })()`);
+    ok(await esperar('document.querySelectorAll("[data-retro] .retro-cartao").length > 9', 8000), 'o ano cheio abre');
+    const idsRico = await av('[...document.querySelectorAll("[data-retro] .retro-cartao")].map((s) => s.dataset.cartao).join()');
+    ok(idsRico === 'abertura,dias,mes,semana,sequencia,plano,capitulos,livros,temporadas,cartas,versiculos,celula,resumo', 'no ano cheio, um cartão para cada assunto (' + idsRico + ')');
+    ok(await av('document.querySelectorAll(".retro-mapa i.cheio").length') === 150 && await av('document.querySelectorAll(".retro-barras").length') === 2
+      && await av('document.querySelectorAll(".retro-plano i").length') === 36 && await av('!!document.querySelector(".retro-livro") && !!document.querySelector(".retro-chama svg") && document.querySelectorAll(".retro-selos .arte-trofeu").length > 0 && document.querySelectorAll(".retro-leque i").length === 3'),
+    'os desenhos: o mapa do ano (150 dias), as barras dos meses e da semana, o plano em 36 temporadas, o livro aberto, a chama, os selos e as cartas');
+    const rico = (await texto('[data-meu-ano]')).replace(/ /g, ' ');
+    ok(semExagero(rico) && !/faltou|perdeu|deixou de|faltam|ranking|mais que|menos que/i.test(rico) && /A versão mais alta foi Ouro\./.test(rico) && /Salmos 23\.1Foi o primeiro que você marcou no ano\./.test(rico) && /E 1 anotação escrita\./.test(rico)
+      && /3 deles foram lidos na sua própria Bíblia\./.test(rico) && /Contada como a chama conta, com os escudos\./.test(rico),
+    'os textos do ano cheio: calmos, sem o que faltou e sem comparação');
+    ok(await av('document.documentElement.scrollWidth <= 390 && [...document.querySelectorAll(".retro-cartao")].every((s) => { s.hidden = false; const ok = s.scrollHeight <= s.clientHeight + 1; s.hidden = !s.classList.contains("ativo"); return ok; })'),
+      'nenhum cartão passa da tela de 390x844');
+    await av(q('[data-retro-de-novo]') + '.click(); document.getElementById("aviso-flutuante")?.remove(); 1');
+    ok(/dias de leitura numa quarta-feira/.test(rico), 'o dia da semana com mais leitura: a quarta-feira');
+    for (let i = 0; i < 13; i++) {
+      await capturar('v2-cheio-' + String(i + 1).padStart(2, '0') + '-' + await av('document.querySelector(".retro-cartao.ativo").dataset.cartao') + '-' + tema);
+      await av(q('[data-proximo]') + '.click(); 1');
+    }
+    await av('CC.estado = CC.__estado; CC.hojeIso = CC.__hojeRetro; 1');
+    // fechar: o X sai da tela (volta para onde a pessoa estava)
+    await av(q('[data-fechar]') + '.click(); 1');
+    ok(await esperar('!location.hash.includes("retrospectiva") && !document.querySelector("[data-retro]")', 6000), 'o X fecha a retrospectiva (' + await av('location.hash') + ')');
+    // o voltar do aparelho também fecha
+    await av('location.hash = "#/perfil/retrospectiva"; 1');
+    await esperar(q('[data-retro]'), 8000);
+    await av('history.back(); 1');
+    ok(await esperar('!document.querySelector("[data-retro]")', 6000), 'o voltar do aparelho (gesto de voltar) fecha a retrospectiva');
+    // sem rede, depois da primeira abertura: a peça vem do service worker
+    await esperar('navigator.serviceWorker && navigator.serviceWorker.controller', 8000);
+    await cmd('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    await cmd('Page.navigate', { url: base + '/#/perfil/retrospectiva' });
+    await dormir(400);
+    await cmd('Page.reload', { ignoreCache: false });
+    ok(await esperar(q('[data-retro] .retro-cartao.ativo'), 15000), 'sem rede, a retrospectiva abre de novo (depois da primeira abertura)');
+    await cmd('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
 
     // ---------- dezembro na Trilha ----------
     await av('location.hash = "#/"; 1');

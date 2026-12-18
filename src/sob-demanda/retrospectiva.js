@@ -117,7 +117,15 @@
     // os versículos marcados: a marca guarda a data da última mudança (cor trocada conta de novo)
     const marcas = Object.entries(e.marcas || {}).filter(([, v]) => v && v.cor && doAnoMs(v.em)).sort((a, b) => a[1].em - b[1].em);
     const anotacoes = Object.values(e.notas || {}).filter((n) => n && !n.apagadaEm && doAnoMs(n.criadaEm)).length;
+    // os dias do plano lidos no ano, temporada por temporada (o desenho do trecho percorrido)
+    const noAno = new Set(diasDoPlano);
+    const porTemporada = (D.temporadas || []).map((t) => {
+      let lidosNoAno = 0;
+      for (let n = t.de; n <= t.ate; n++) if (noAno.has(n)) lidosNoAno++;
+      return { numero: t.numero, titulo: t.titulo, total: t.ate - t.de + 1, lidos: lidosNoAno };
+    });
     return {
+      porDiaDaSemana: porSemana, porTemporada,
       ano, ate, diasComAPalavra: datas.length, diasDoPlano: diasDoPlano.length, totalDoPlano: D.plano.length, capitulos, minutos, naBiblia,
       semanas: completas, livros, temporadas, mes, diasNoMes: maior, porMes, datas, primeiroDia: datas[0] || '',
       diaDaSemana, diasNoDiaDaSemana: diaDaSemana >= 0 ? topoSemana : 0, livroMaisLido,
@@ -188,29 +196,7 @@
       [numero(m.semanas), plural(m.semanas, 'semana completa', 'semanas completas'), 'semanas'],
     ].filter(([v]) => v !== '0');
   }
-  // O que o ano teve, em frases curtas, só com o que existe (nada sobre o que faltou).
   const dataPorExtenso = (d) => (d.slice(8) === '01' ? '1º' : String(Number(d.slice(8)))) + ' de ' + MESES[Number(d.slice(5, 7)) - 1];
-  function frasesMinhas(m) {
-    const f = [];
-    if (m.primeiroDia) f.push(['primeiro-dia', 'O primeiro dia com a Palavra em ' + m.ano + ' foi ' + dataPorExtenso(m.primeiroDia) + '.']);
-    if (m.mes >= 0) f.push(['mes', 'O mês com mais dias com a Palavra foi ' + MESES[m.mes] + ', com ' + CC.plural(m.diasNoMes, 'dia', 'dias') + '.']);
-    if (m.diaDaSemana >= 0) {
-      const artigo = m.diaDaSemana === 0 || m.diaDaSemana === 6 ? 'o ' : 'a ';
-      f.push(['dia-da-semana', 'O dia da semana em que você mais leu foi ' + artigo + DIAS_DA_SEMANA[m.diaDaSemana] + ', com ' + CC.plural(m.diasNoDiaDaSemana, 'dia', 'dias') + '.']);
-    }
-    if (m.livroMaisLido) f.push(['livro-mais-lido', 'O livro que você mais leu foi ' + m.livroMaisLido.livro + ', com ' + CC.plural(m.livroMaisLido.capitulos, 'capítulo', 'capítulos') + '.']);
-    const parte = Math.floor((m.diasDoPlano / m.totalDoPlano) * 100);
-    if (parte >= 1) f.push(['plano', 'Neste ano você percorreu ' + parte + '% do plano.']);
-    if (m.naBiblia) f.push(['na-biblia', m.naBiblia === 1 ? '1 desses dias foi lido na sua própria Bíblia.' : m.naBiblia + ' desses dias foram lidos na sua própria Bíblia.']);
-    const c = m.cartas;
-    if (c.copias === 1) f.push(['cartas', c.novas ? 'Entrou 1 carta nova no seu álbum.' : 'Entrou 1 carta no seu álbum.']);
-    else if (c.copias) {
-      f.push(['cartas', 'Entraram ' + c.copias + ' cartas' + (c.novas === c.copias ? ' novas no seu álbum.' : ' no seu álbum' + (c.novas ? ', ' + c.novas + plural(c.novas, ' delas nova.', ' delas novas.') : '.'))]);
-    }
-    if (m.versiculos) f.push(['versiculos', m.versiculos === 1 ? 'Você marcou 1 versículo: ' + m.primeiroVersiculo + '.' : 'Você marcou ' + m.versiculos + ' versículos. O primeiro foi ' + m.primeiroVersiculo + '.']);
-    if (m.anotacoes) f.push(['anotacoes', 'Você escreveu ' + CC.plural(m.anotacoes, 'anotação', 'anotações') + '.']);
-    return f;
-  }
   function linhasDaCelula(c) {
     return [
       [numero(c.diasLidos), plural(c.diasLidos, 'dia do plano lido, somando todos', 'dias do plano lidos, somando todos'), 'dias-plano'],
@@ -222,46 +208,228 @@
     ].filter(([v], i) => v !== '0' && !(i === 4 && !c.metas));
   }
 
+  // ---------- a tela: cartões em tela cheia ----------
+  // Um cartão por assunto, cada um com um número grande, uma frase curta e um desenho próprio, num
+  // fundo de cor cheia da paleta do app. Toque à direita avança, à esquerda volta (e as setas do
+  // teclado); o X e o voltar do aparelho fecham (a tela é uma rota, então o gesto de voltar é o do
+  // sistema). Nada avança sozinho: cada um lê no seu tempo. Os desenhos são enfeite (aria-hidden):
+  // o que eles mostram está sempre escrito na frase do cartão.
+  const DIAS_CURTOS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+  const NOME_RARIDADE = { linho: 'Linho', bronze: 'Bronze', prata: 'Prata', ouro: 'Ouro', gloria: 'Glória' };
+  const SELOS_NO_CARTAO = 12;
+  const LOMBADAS_NO_CARTAO = 12;
+  // Com poucos dias, o mapa do ano seria quase todo vazio: aí ele não aparece.
+  const DATAS_NO_MAPA = 7;
+  const diasNoMes = (ano, m) => new Date(Date.UTC(ano, m + 1, 0)).getUTCDate();
+  const tempoDeLeitura = (min) => (min < 120 ? CC.plural(min, 'minuto', 'minutos') : CC.plural(Math.round(min / 60), 'hora', 'horas'));
+
+  // o mapa do ano: uma linha por mês, um quadradinho por dia; o dia lido fica cheio
+  function mapaDoAno(m) {
+    const lidas = new Set(m.datas);
+    let h = '';
+    for (let mes = 0; mes < 12; mes++) {
+      h += '<span class="mapa-mes">' + MESES[mes][0].toUpperCase() + '</span>';
+      const total = diasNoMes(m.ano, mes);
+      for (let d = 1; d <= 31; d++) {
+        const iso = m.ano + '-' + String(mes + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+        const classe = d > total || iso > m.ate ? 'fora' : lidas.has(iso) ? 'cheio' : '';
+        h += '<i' + (classe ? ' class="' + classe + '"' : '') + '></i>';
+      }
+    }
+    return '<div class="retro-mapa entra" style="--i:3" aria-hidden="true">' + h + '</div>';
+  }
+  // barras simples (meses ou dias da semana), com a maior em destaque
+  function barras(valores, rotulos, destaque) {
+    const maior = Math.max(1, ...valores);
+    return '<div class="retro-barras entra" style="--i:3; --n:' + valores.length + '" aria-hidden="true">'
+      + valores.map((v, i) => '<span class="' + (i === destaque ? 'destaque' : '') + '"><i style="--h:' + (v / maior).toFixed(3) + '"></i><small>' + rotulos[i] + '</small></span>').join('') + '</div>';
+  }
+  // o plano em 36 blocos, um por temporada, cheios na medida dos dias lidos no ano
+  const trechoDoPlano = (m) => '<div class="retro-plano entra" style="--i:3" aria-hidden="true">'
+    + m.porTemporada.map((t) => '<i style="--f:' + (t.lidos / t.total).toFixed(3) + '"></i>').join('') + '</div>';
+  const LIVRO_ABERTO = '<svg class="retro-livro entra" style="--i:3" viewBox="0 0 220 120" aria-hidden="true">'
+    + '<path class="pagina" d="M110 22C88 8 46 6 12 14v94c34-8 76-6 98 8z"/><path class="pagina" d="M110 22c22-14 64-16 98-8v94c-34-8-76-6-98 8z"/>'
+    + '<path class="dobra" d="M110 22v94"/>'
+    + [30, 44, 58, 72, 86].map((y) => '<path class="linha" d="M28 ' + y + 'c22-4 48-3 66 4M126 ' + (y + 4) + 'c18-7 44-8 66-4"/>').join('') + '</svg>';
+  const CHAMA = '<span class="retro-chama entra" style="--i:3" aria-hidden="true">' + CC.ico('chama') + '</span>';
+  function lombadas(livros, maisLido) {
+    const mostrar = livros.slice(0, LOMBADAS_NO_CARTAO);
+    return '<div class="retro-estante entra" style="--i:3" aria-hidden="true">'
+      + mostrar.map((l, i) => '<span class="' + (l === maisLido ? 'destaque' : '') + '" style="--a:' + (0.78 + ((i * 7) % 5) * 0.055).toFixed(3) + '">' + CC.esc(l) + '</span>').join('')
+      + (livros.length > mostrar.length ? '<b>+' + (livros.length - mostrar.length) + '</b>' : '') + '</div>';
+  }
+  function selos(temporadas) {
+    const mostrar = temporadas.slice(-SELOS_NO_CARTAO);
+    return '<div class="retro-selos entra" style="--i:3" aria-hidden="true">' + mostrar.map((t) => CC.arte.trofeu(t.cor, true, 1, 'selo', t.numero)).join('')
+      + (temporadas.length > mostrar.length ? '<b>+' + (temporadas.length - mostrar.length) + '</b>' : '') + '</div>';
+  }
+  const leque = (melhor) => '<div class="retro-leque entra" style="--i:3" aria-hidden="true"><i class="r-linho"></i><i class="r-prata"></i><i class="r-' + (melhor || 'bronze') + '"></i></div>';
+
+  // A lista de cartões de um ano (só os que têm o que mostrar). Cada um: { id, fundo, rotulo
+  // (o pequeno, no alto), valor, legenda, desenho, frases[] }.
+  function cartoes(m, cels, ano, ate) {
+    const c = [];
+    const tem = m.diasComAPalavra > 0;
+    c.push({ id: 'abertura', fundo: 'grafite', rotulo: 'Seu ano na Palavra', valor: String(ano), ano: true,
+      legenda: tem ? (ate ? 'Até hoje. ' : '') + 'Contado no seu aparelho. Só você vê.' : 'Em ' + ano + ' ainda não há leitura marcada. O plano continua de onde você está.',
+      frases: tem ? ['Toque para seguir.'] : [] });
+    if (tem) {
+      const f = [];
+      if (m.primeiroDia) f.push('O primeiro foi ' + dataPorExtenso(m.primeiroDia) + '.');
+      if (m.semanas) f.push(CC.plural(m.semanas, 'semana teve', 'semanas tiveram') + ' 5 dias ou mais.');
+      c.push({ id: 'dias', fundo: 'salvia', rotulo: 'Dias com a Palavra', valor: numero(m.diasComAPalavra),
+        legenda: plural(m.diasComAPalavra, 'dia com a Palavra em ', 'dias com a Palavra em ') + ano, desenho: m.diasComAPalavra >= DATAS_NO_MAPA ? mapaDoAno(m) : '', frases: f });
+      if (m.porMes.filter(Boolean).length > 1) {
+        c.push({ id: 'mes', fundo: 'oliva', rotulo: 'O mês com mais leitura', valor: numero(m.diasNoMes),
+          legenda: plural(m.diasNoMes, 'dia em ', 'dias em ') + MESES[m.mes], desenho: barras(m.porMes, MESES.map((x) => x[0].toUpperCase()), m.mes), frases: [] });
+      }
+      if (m.diaDaSemana >= 0) {
+        const numa = (m.diaDaSemana === 0 || m.diaDaSemana === 6 ? 'num ' : 'numa ') + DIAS_DA_SEMANA[m.diaDaSemana];
+        c.push({ id: 'semana', fundo: 'palido', rotulo: 'O dia da semana', valor: numero(m.diasNoDiaDaSemana),
+          legenda: 'dias de leitura ' + numa, desenho: barras(m.porDiaDaSemana, DIAS_CURTOS, m.diaDaSemana),
+          frases: ['Foi o dia da semana em que você mais leu.'] });
+      }
+      if (m.maiorSequencia > 1) {
+        c.push({ id: 'sequencia', fundo: 'chama', rotulo: 'A maior sequência', valor: numero(m.maiorSequencia),
+          legenda: 'dias seguidos', desenho: CHAMA, frases: ['Contada como a chama conta, com os escudos.'] });
+      }
+    }
+    if (m.diasDoPlano) {
+      const parte = Math.floor((m.diasDoPlano / m.totalDoPlano) * 100);
+      const f = [];
+      if (parte >= 1) f.push('Você percorreu ' + parte + '% do plano.');
+      if (m.naBiblia) f.push(m.naBiblia === 1 ? '1 deles foi lido na sua própria Bíblia.' : m.naBiblia + ' deles foram lidos na sua própria Bíblia.');
+      c.push({ id: 'plano', fundo: 'grafite', rotulo: 'O plano', valor: numero(m.diasDoPlano), legenda: plural(m.diasDoPlano, 'dia do plano lido', 'dias do plano lidos'), desenho: trechoDoPlano(m), frases: f });
+    }
+    if (m.capitulos) {
+      c.push({ id: 'capitulos', fundo: 'salvia', rotulo: 'Capítulos', valor: numero(m.capitulos), legenda: plural(m.capitulos, 'capítulo lido', 'capítulos lidos'), desenho: LIVRO_ABERTO,
+        frases: m.minutos ? ['Cerca de ' + tempoDeLeitura(m.minutos) + ' de leitura, pela estimativa de cada dia.'] : [] });
+    }
+    const maisLido = m.livroMaisLido ? m.livroMaisLido.livro : '';
+    if (m.livros.length) {
+      c.push({ id: 'livros', fundo: 'oliva', rotulo: 'Livros', valor: numero(m.livros.length), legenda: plural(m.livros.length, 'livro terminado', 'livros terminados'), desenho: lombadas(m.livros, maisLido),
+        frases: m.livroMaisLido ? ['O que você mais leu foi ' + maisLido + ', com ' + CC.plural(m.livroMaisLido.capitulos, 'capítulo', 'capítulos') + '.'] : [] });
+    } else if (m.livroMaisLido) {
+      c.push({ id: 'livros', fundo: 'oliva', rotulo: 'O livro mais lido', valor: numero(m.livroMaisLido.capitulos), legenda: plural(m.livroMaisLido.capitulos, 'capítulo de ', 'capítulos de ') + maisLido, desenho: lombadas([maisLido], maisLido), frases: [] });
+    }
+    if (m.temporadas.length) {
+      const ultima = m.temporadas[m.temporadas.length - 1];
+      c.push({ id: 'temporadas', fundo: 'grafite', rotulo: 'Temporadas', valor: numero(m.temporadas.length), legenda: plural(m.temporadas.length, 'temporada concluída', 'temporadas concluídas'), desenho: selos(m.temporadas),
+        frases: [(m.temporadas.length === 1 ? 'Foi ' : 'A última foi ') + ultima.titulo + ', com o selo ' + ultima.selo + '.'] });
+    }
+    if (m.cartas.copias) {
+      const k = m.cartas;
+      const f = [];
+      if (k.novas && k.novas < k.copias) f.push(CC.plural(k.novas, 'delas era nova', 'delas eram novas') + ' para você.');
+      if (k.melhor) f.push('A versão mais alta foi ' + NOME_RARIDADE[k.melhor] + '.');
+      c.push({ id: 'cartas', fundo: 'palido', rotulo: 'Álbum', valor: numero(k.copias), legenda: k.novas === k.copias ? plural(k.copias, 'carta nova no álbum', 'cartas novas no álbum') : plural(k.copias, 'carta no álbum', 'cartas no álbum'), desenho: leque(k.melhor), frases: f });
+    }
+    if (m.versiculos || m.anotacoes) {
+      const f = [];
+      if (m.versiculos && m.anotacoes) f.push('E ' + CC.plural(m.anotacoes, 'anotação escrita', 'anotações escritas') + '.');
+      c.push(m.versiculos
+        ? { id: 'versiculos', fundo: 'salvia', rotulo: 'Versículos', valor: numero(m.versiculos), legenda: plural(m.versiculos, 'versículo marcado', 'versículos marcados'),
+          desenho: '<p class="retro-ref entra" style="--i:3"><mark>' + CC.esc(m.primeiroVersiculo) + '</mark></p>', frases: [m.versiculos === 1 ? 'Foi o versículo que você marcou no ano.' : 'Foi o primeiro que você marcou no ano.'].concat(f) }
+        : { id: 'versiculos', fundo: 'salvia', rotulo: 'Anotações', valor: numero(m.anotacoes), legenda: plural(m.anotacoes, 'anotação escrita', 'anotações escritas'), frases: ['Elas continuam só com você.'] });
+    }
+    for (const cel of cels) {
+      const a = cel.anoDaCelula;
+      if (a.poucos) {
+        c.push({ id: 'celula', celula: cel, fundo: 'oliva', rotulo: 'O ano da célula', titulo: cel.titulo, valor: '', legenda: '',
+          frases: ['O ano da célula aparece quando ela tem 3 pessoas ou mais, para que ninguém seja reconhecido pelos números.'] });
+      } else {
+        c.push({ id: 'celula', celula: cel, fundo: 'oliva', rotulo: 'O ano da célula', titulo: cel.titulo, valor: numero(a.diasLidos), legenda: plural(a.diasLidos, 'dia do plano lido, somando todos', 'dias do plano lidos, somando todos'),
+          numeros: linhasDaCelula(a).slice(1), frases: ['Somados, sem nomes. ' + CC.plural(a.pessoas, 'pessoa conta', 'pessoas contam') + ' hoje.'] });
+      }
+    }
+    if (tem) c.push({ id: 'resumo', fundo: 'grafite', rotulo: ano + ' na Palavra', valor: '', legenda: '', numeros: linhasMinhas(m).slice(0, 6), frases: [] });
+    return c;
+  }
+
+  function cartaoHtml(k, i, total) {
+    const idTitulo = 'retro-t-' + i;
+    const numeros = (ls, dado) => '<div class="retro-numeros entra" style="--i:2">' + ls.map(([v, r, d]) => '<div ' + dado + d + '><b>' + v + '</b><span>' + CC.esc(r) + '</span></div>').join('') + '</div>';
+    let corpo = '<p class="retro-rotulo entra" style="--i:0">' + CC.esc(k.rotulo) + (k.titulo ? '<span>' + CC.esc(k.titulo) + '</span>' : '') + '</p>';
+    if (k.valor) {
+      corpo += '<h2 class="retro-valor entra' + (k.ano ? ' ano' : '') + '" style="--i:1" id="' + idTitulo + '"><b>' + k.valor + '</b>'
+        + (k.legenda ? '<span>' + CC.esc(k.legenda) + '</span>' : '') + '</h2>';
+    } else {
+      corpo += '<h2 class="retro-so-leitor so-leitor" id="' + idTitulo + '">' + CC.esc(k.rotulo + (k.titulo ? ', ' + k.titulo : '')) + '</h2>';
+    }
+    if (k.id === 'resumo') corpo += numeros(k.numeros, 'data-meu-');
+    if (k.id === 'celula' && k.numeros) corpo += numeros(k.numeros, 'data-celula-');
+    if (k.desenho) corpo += k.desenho;
+    corpo += k.frases.map((t, j) => '<p class="retro-frase entra" style="--i:' + (4 + j) + '">' + CC.esc(t) + '</p>').join('');
+    if (k.id === 'celula' && k.numeros) corpo += '<button class="retro-botao entra" style="--i:6" data-story-celula="' + CC.esc(k.celula.id) + '">' + CC.ico('compartilhar') + 'Imagem para o story</button>';
+    if (k.id === 'resumo') {
+      corpo += '<div class="retro-acoes entra" style="--i:5"><button class="retro-botao" data-story-meu>' + CC.ico('compartilhar') + 'Imagem para o story</button>'
+        + '<button class="retro-botao contorno" data-retro-de-novo>Ver de novo</button></div>';
+    }
+    const dado = k.id === 'celula' ? ' data-ano-celula="' + CC.esc(k.celula.id) + '"' : k.id === 'abertura' && !k.frases.length ? ' data-ano-vazio' : '';
+    return '<section class="retro-cartao fundo-' + k.fundo + '" data-cartao="' + k.id + '"' + dado + ' tabindex="-1" role="group" aria-roledescription="cartão"'
+      + ' aria-labelledby="' + idTitulo + '" aria-label="' + (i + 1) + ' de ' + total + '" hidden>' + corpo + '</section>';
+  }
+
+  let lembrar = { chave: '', pos: 0 };
   function tela(raiz) {
     const hoje = CC.hojeIso();
     const naEpoca = anoDaRetrospectiva(hoje);
     const ano = naEpoca || Number(hoje.slice(0, 4));
     const m = meuAno(ano);
     const ate = naEpoca && String(naEpoca) !== hoje.slice(0, 4) ? '' : ', até hoje';
-    const minhas = linhasMinhas(m);
     const cels = (CC.minhasCelulas ? CC.minhasCelulas() : []).filter((c) => c.anoDaCelula && c.anoDaCelula.ano === ano);
-    const celula = (c) => {
-      const a = c.anoDaCelula;
-      if (a.poucos) {
-        return '<section class="bloco-ano" data-ano-celula="' + CC.esc(c.id) + '"><h2>O ano da célula</h2><p class="nome-celula-ano">' + CC.esc(c.titulo) + '</p>'
-          + '<p class="passo-dica">O ano da célula aparece quando ela tem 3 pessoas ou mais, para que ninguém seja reconhecido pelos números.</p></section>';
-      }
-      const ls = linhasDaCelula(a);
-      return '<section class="bloco-ano" data-ano-celula="' + CC.esc(c.id) + '"><h2>O ano da célula</h2><p class="nome-celula-ano">' + CC.esc(c.titulo) + '</p>'
-        + '<p class="passo-dica">Os números da célula em ' + ano + ', somados, sem nomes. ' + CC.plural(a.pessoas, 'pessoa conta', 'pessoas contam') + ' hoje.</p>'
-        + '<div class="numeros-ano">' + ls.map(([v, r, d]) => linha(v, r, 'data-celula-' + d)).join('') + '</div>'
-        + '<button class="botao contorno" data-story-celula="' + CC.esc(c.id) + '">' + CC.ico('compartilhar') + 'Imagem para o story</button></section>';
+    const lista = cartoes(m, cels, ano, ate);
+    // um redesenho (o progresso que chega do servidor) mantém o cartão em que a pessoa está
+    const chave = location.hash + '|' + ano;
+    const continua = !!raiz.querySelector('[data-retro]') && lembrar.chave === chave;
+    let pos = continua ? Math.min(lembrar.pos, lista.length - 1) : 0;
+    raiz.innerHTML = '<div class="retro" data-retro data-meu-ano="' + ano + '" role="region" aria-label="Seu ano na Palavra ' + ano + '">'
+      + '<div class="retro-progresso" data-progresso aria-hidden="true">' + lista.map(() => '<i></i>').join('') + '</div>'
+      + '<button class="retro-fechar" data-fechar aria-label="Fechar">' + CC.ico('fechar') + '</button>'
+      + '<button class="retro-toque anterior" data-anterior aria-label="Cartão anterior"></button>'
+      + '<button class="retro-toque proximo" data-proximo aria-label="Próximo cartão"></button>'
+      + lista.map((k, i) => cartaoHtml(k, i, lista.length)).join('')
+      + '<p class="so-leitor" aria-live="polite" data-retro-aviso></p></div>';
+    const el = raiz.querySelector('[data-retro]');
+    const secoes = [...el.querySelectorAll('.retro-cartao')];
+    const marcas = [...el.querySelectorAll('[data-progresso] i')];
+    const aviso = el.querySelector('[data-retro-aviso]');
+    const mostrar = (n, focar) => {
+      pos = Math.max(0, Math.min(lista.length - 1, n));
+      lembrar = { chave, pos };
+      secoes.forEach((s, i) => { s.hidden = i !== pos; s.classList.toggle('ativo', i === pos); });
+      marcas.forEach((b, i) => b.classList.toggle('feito', i <= pos));
+      el.dataset.fundo = lista[pos].fundo;
+      el.dataset.pos = pos;
+      el.querySelector('[data-anterior]').disabled = pos === 0;
+      el.querySelector('[data-proximo]').disabled = pos === lista.length - 1;
+      aviso.textContent = 'Cartão ' + (pos + 1) + ' de ' + lista.length;
+      if (focar) secoes[pos].focus({ preventScroll: true });
     };
-    raiz.innerHTML = '<div class="folha-perfil titulo-frase">' + CC.botaoVoltar('Perfil') + '<h1>Seu ano na Palavra</h1>'
-      + '<p class="passo-dica">' + ano + ate + '. Só você vê esta parte: ela é contada no seu aparelho.</p></div>'
-      + '<section class="bloco-ano" data-meu-ano="' + ano + '">'
-      + (minhas.length
-        ? '<div class="numeros-ano">' + minhas.map(([v, r, d]) => linha(v, r, 'data-meu-' + d)).join('') + '</div>'
-          + '<ul class="frases-ano" data-frases-ano>' + frasesMinhas(m).map(([d, t]) => '<li data-frase-' + d + '>' + CC.esc(t) + '</li>').join('') + '</ul>'
-          + (m.livros.length ? '<p class="lista-ano" data-livros-ano>' + plural(m.livros.length, 'Livro terminado: ', 'Livros terminados: ') + CC.esc(m.livros.join(', ')) + '.</p>' : '')
-          + '<button class="botao contorno" data-story-meu>' + CC.ico('compartilhar') + 'Imagem para o story</button>'
-        : '<p class="passo-dica" data-ano-vazio>Em ' + ano + ' ainda não há leitura marcada. O plano continua de onde você está.</p>')
-      + '</section>'
-      + cels.map(celula).join('');
-    CC.ligarVoltarDoTopo(raiz);
-    const meu = raiz.querySelector('[data-story-meu]');
-    if (meu) meu.onclick = () => compartilhar({ titulo: 'Meu ano na Palavra', ano, linhas: minhas }, 'geracao-eleita-meu-ano-' + ano + '.png', 'Meu ano na Palavra, no Geração Eleita.');
-    raiz.querySelectorAll('[data-story-celula]').forEach((b) => {
+    el.querySelector('[data-anterior]').onclick = () => mostrar(pos - 1, true);
+    el.querySelector('[data-proximo]').onclick = () => mostrar(pos + 1, true);
+    el.querySelector('[data-fechar]').onclick = () => {
+      if (CC.anteriorNaPilha && CC.anteriorNaPilha()) history.back();
+      else location.hash = '#/perfil';
+    };
+    const teclas = (ev) => {
+      if (!document.body.contains(el)) { document.removeEventListener('keydown', teclas); return; }
+      if (ev.key === 'ArrowRight') { ev.preventDefault(); mostrar(pos + 1, true); }
+      else if (ev.key === 'ArrowLeft') { ev.preventDefault(); mostrar(pos - 1, true); }
+      else if (ev.key === 'Escape') el.querySelector('[data-fechar]').click();
+    };
+    document.addEventListener('keydown', teclas);
+    const deNovo = el.querySelector('[data-retro-de-novo]');
+    if (deNovo) deNovo.onclick = () => mostrar(0, true);
+    const meu = el.querySelector('[data-story-meu]');
+    if (meu) meu.onclick = () => compartilhar({ titulo: 'Meu ano na Palavra', ano, linhas: linhasMinhas(m) }, 'geracao-eleita-meu-ano-' + ano + '.png', 'Meu ano na Palavra, no Geração Eleita.');
+    el.querySelectorAll('[data-story-celula]').forEach((b) => {
       const c = cels.find((x) => x.id === b.dataset.storyCelula);
       b.onclick = () => compartilhar({ titulo: 'O ano da célula', sub: c.titulo, ano, linhas: linhasDaCelula(c.anoDaCelula) }, 'geracao-eleita-ano-da-celula-' + ano + '.png', 'O ano da nossa célula, no Geração Eleita.');
     });
+    mostrar(pos, !continua);
   }
 
   CC.retrospectivaTela = tela;
-  CC.retrospectiva = { anoDaRetrospectiva, meuAno, linhasMinhas, frasesMinhas, linhasDaCelula, desenharAno };
+  CC.retrospectiva = { anoDaRetrospectiva, meuAno, linhasMinhas, linhasDaCelula, cartoes, desenharAno };
 })(window.CC);

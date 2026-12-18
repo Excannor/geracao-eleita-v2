@@ -78,3 +78,79 @@ ela é refeita na fase 3.
   plano e o livro mais lido, sem sequência de 1 dia e sem dia da semana. A checagem "fora de
   dezembro, a entrada some" passou a fixar 15 de novembro: com o relógio de verdade em dezembro,
   ela falhava.
+
+## Fase 2 · Design: cartões em tela cheia
+
+**A tela.** `#/perfil/retrospectiva` virou uma sequência de cartões em tela cheia, por cima da barra
+de abas (`.retro`, fixa, z-index 158: abaixo das folhas e do aviso flutuante). Cada cartão tem um
+assunto, um número grande, uma legenda, um desenho próprio e uma ou duas frases curtas.
+`CC.retrospectiva.cartoes(m, celulas, ano, ate)` monta a lista, e só entram os cartões que têm o
+que mostrar:
+
+| Cartão | Fundo | Número e desenho |
+| --- | --- | --- |
+| abertura | grafite | o ano em sálvia; "Até hoje. Contado no seu aparelho. Só você vê." |
+| dias | sálvia | dias com a Palavra; o mapa do ano (uma linha por mês, um quadrado por dia; só com 7 dias ou mais) |
+| mês | oliva | dias no mês com mais leitura; barras dos 12 meses (só com dias em 2 meses ou mais) |
+| semana | sálvia pálida | dias no dia da semana com mais leitura; 7 barras (só com 7 datas ou mais, sem empate) |
+| sequência | chama | a maior sequência; a chama (só com 2 dias ou mais) |
+| plano | grafite | dias do plano; o plano em 36 blocos, um por temporada, cheios na medida dos dias lidos no ano |
+| capítulos | sálvia | capítulos; um livro aberto; o tempo de leitura estimado |
+| livros | oliva | livros terminados; as lombadas, com o mais lido em destaque |
+| temporadas | grafite | temporadas concluídas; os selos (`CC.arte.trofeu`, os mesmos da Trilha) |
+| cartas | sálvia pálida | cartas do ano; três cartas em leque, a da frente na cor da versão mais alta |
+| versículos | sálvia | versículos marcados; a referência do primeiro em Literata, com marca-texto |
+| célula | oliva | o ano da célula, somado e sem nomes (ou o aviso de menos de 3 pessoas), com a imagem dela |
+| resumo | grafite | até 6 números, "Imagem para o story" e "Ver de novo" |
+
+Sem leitura no ano, fica só a abertura com o aviso de antes (e os cartões da célula, se houver).
+
+**Os fundos.** Só cores do app: grafite `#1b1c1a`, sálvia `#c8da8c`, oliva `#3f4c18` (um tom abaixo
+do `--barra-ativa`), sálvia pálida `#dfe8c1` (a `--folha`) e, só no cartão da sequência, a cor da chama
+`#b3321a` (`--chama-texto`), como pede o guia ("chama só na ofensiva"). No tema escuro a sálvia
+pálida vira `#2c3324` com texto claro, e a chama `#8f2814`. Contraste do texto (normal / legenda):
+
+| Fundo | Claro | Escuro |
+| --- | --- | --- |
+| grafite | 14,9 / 8,5 | igual |
+| sálvia | 12,0 / 6,3 | 10,9 / 5,7 |
+| oliva | 8,4 / 6,3 | igual |
+| sálvia pálida | 14,2 / 5,8 | 11,4 / 7,0 |
+| chama | 5,9 / 4,7 | 8,0 / 6,5 |
+
+**Como se usa.**
+- toque à direita (70% da tela) avança, à esquerda (30%) volta; setas do teclado também; nada
+  avança sozinho, cada um lê no seu tempo;
+- a barra de progresso no alto tem um traço por cartão;
+- o X fecha (volta para a tela de antes, ou o Perfil); Esc também. Como a tela é uma rota, o voltar
+  do aparelho (o gesto de voltar) fecha a retrospectiva;
+- um redesenho (o progresso chegando do servidor) mantém o cartão em que a pessoa está.
+
+**Acessível.** As áreas de toque são botões com rótulo ("Cartão anterior", "Próximo cartão", "Fechar").
+Cada cartão é um grupo com nome (o número e a legenda), e o foco vai para ele ao trocar. Uma região
+`aria-live` diz "Cartão 3 de 9". Os desenhos são `aria-hidden`: o que eles mostram está escrito na
+legenda ou na frase. A referência do versículo é texto de verdade.
+
+**Movimento.** Cada parte do cartão sobe e aparece, uma depois da outra (80 ms entre elas); as
+barras crescem; a chama respira devagar. Com `prefers-reduced-motion`, nada anima.
+
+**Sem rede.** Nada novo é buscado: a peça (agora 32 KB) é guardada pelo service worker na primeira
+abertura, como antes, e os desenhos são CSS e SVG dentro dela.
+
+**Textos.** "O primeiro foi 5 de janeiro.", "20 semanas tiveram 5 dias ou mais.", "Foi o dia da
+semana em que você mais leu.", "Contada como a chama conta, com os escudos.", "Você percorreu 41% do
+plano.", "Cerca de 32 horas de leitura, pela estimativa de cada dia.", "O que você mais leu foi
+Gênesis, com 50 capítulos.", "A última foi 1 Crônicas, com o selo Árvore de família.", "3 delas eram
+novas para você.", "A versão mais alta foi Ouro.", "Foi o primeiro que você marcou no ano.". A lista de
+frases da fase 1 (`frasesMinhas`) saiu: as frases agora moram nos cartões.
+
+**Testes.**
+- `teste.mjs`: a peça agora é conferida pela frase "Contado no seu aparelho. Só você vê."; as
+  checagens da fase 1 que liam a lista de frases passaram a ler os cartões, e entraram a lista de
+  cartões de cada caso e o ano vazio com um cartão só (1705 no total).
+- `ferramentas/teste-retrospectiva.mjs` (42 por tema): os cartões da Ana; toque real à direita e à
+  esquerda; a seta do teclado; a barra de progresso; o foco no cartão novo; os rótulos para o leitor
+  de tela; o contraste de todo texto de todo cartão (4,5 ou mais, medido na tela); o resumo com a
+  imagem e o "Ver de novo"; movimento reduzido; um ano cheio montado no aparelho com os 13 cartões e
+  todos os desenhos; nenhum cartão maior que 390x844; o X e o voltar do aparelho fecham; e a
+  retrospectiva abrindo sem rede, recarregada, depois da primeira abertura.

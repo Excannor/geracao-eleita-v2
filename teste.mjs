@@ -405,7 +405,7 @@ secao('peças sob demanda');
     // R3.1: o cartão e a folha da temporada (a conta e o selo ficam em 02b-jogo.js e 07-perfil.js)
     ['temporadas', 'TEMPORADAS', 'A temporada fecha quando todos forem lidos', '', 'as temporadas na Trilha'],
     // R3.4: a retrospectiva de dezembro (a casca fica em 07-perfil.js)
-    ['retrospectiva', 'RETROSPECTIVA', 'Só você vê esta parte', '', 'a retrospectiva de dezembro'],
+    ['retrospectiva', 'RETROSPECTIVA', 'Contado no seu aparelho. Só você vê.', '', 'a retrospectiva de dezembro'],
     // R4.2: a aba Oração da célula (a casca que pede a peça fica em 08b-propositos.js)
     ['oracao', 'ORACAO', 'Pedidos para rever', '', 'a aba Oração da célula'],
   ];
@@ -2094,14 +2094,26 @@ const historia = (raridades, fonte = 'bau') => ({ eventos: Object.fromEntries(ra
   checar(R.meuAno(2026, meu4, '2026-12-18').maiorSequencia === bruto && bruto > 9,
     'retrospectiva v2: com reacender e escudos, a maior sequência é o maior número que a chama mostrou num dia do ano (' + bruto + ')');
   const vazio = R.meuAno(2026, CC.normalizarEstado({}), '2026-12-18');
-  checar(vazio.diasComAPalavra === 0 && vazio.maiorSequencia === 0 && vazio.minutos === 0 && !vazio.livroMaisLido && !vazio.primeiroDia && !R.frasesMinhas(vazio).length && !R.linhasMinhas(vazio).length,
-    'retrospectiva v2: sem leitura no ano, nenhum número e nenhuma frase');
-  const frases = R.frasesMinhas(m2).map(([, t]) => t).join(' | ');
-  checar(/O primeiro dia com a Palavra em 2026 foi 4 de janeiro\./.test(frases) && /percorreu 5% do plano/.test(frases) && /2 desses dias foram lidos na sua própria Bíblia/.test(frases)
-    && /Entraram 2 cartas no seu álbum, 1 delas nova\./.test(frases) && /Você marcou 2 versículos\. O primeiro foi Salmos 23\.1\./.test(frases) && /Você escreveu 1 anotação\./.test(frases) && !/dia da semana/.test(frases),
-  'retrospectiva v2: as frases do ano dizem só o que existe (' + frases.slice(0, 140) + '...)');
-  checar(!/[—–!]|jornada|incrível|transforma|poderos|mergulh|épic|faltou|perdeu|deixou de|menos que|mais que/i.test(frases + ' ' + R.frasesMinhas(m3).map(([, t]) => t).join(' ')),
-    'retrospectiva v2: as frases sem exagero, sem o que faltou e sem comparação');
+  // os cartões (fase 2): só os que têm o que mostrar, com o número, a legenda e as frases
+  const cartoesDe = (x) => R.cartoes(x, [], 2026, ', até hoje');
+  const textoDe = (x) => cartoesDe(x).map((k) => [k.rotulo, k.valor, k.legenda, ...k.frases].join(' ')).join(' | ');
+  const cvazio = cartoesDe(vazio);
+  checar(vazio.diasComAPalavra === 0 && vazio.maiorSequencia === 0 && vazio.minutos === 0 && !vazio.livroMaisLido && !vazio.primeiroDia && !R.linhasMinhas(vazio).length
+    && cvazio.length === 1 && /ainda não há leitura marcada/.test(cvazio[0].legenda),
+  'retrospectiva v2: sem leitura no ano, nenhum número, e um cartão só (o aviso, sem resumo nem imagem)');
+  checar(cartoesDe(m2).map((k) => k.id).join() === 'abertura,dias,mes,sequencia,plano,capitulos,livros,temporadas,cartas,versiculos,resumo'
+    && cartoesDe(m3).map((k) => k.id).join() === 'abertura,dias,mes,semana,sequencia,plano,capitulos,livros,temporadas,resumo'
+    && cartoesDe(R.meuAno(2026, { ...meu3, marcadoEm: Object.fromEntries(corrida.map((d, i) => [i + 1, '2026-02-0' + (1 + (i % 3))])) }, '2026-12-18')).every((k) => k.id !== 'mes' && k.id !== 'semana'),
+  'retrospectiva v2: um cartão por assunto, só com o que existe (sem o mês quando há um mês só, sem o dia da semana com poucas datas) (' + cartoesDe(m2).map((k) => k.id) + ' / ' + cartoesDe(m3).map((k) => k.id) + ')');
+  const frases = textoDe(m2);
+  checar(/O primeiro foi 4 de janeiro\./.test(frases) && /Você percorreu 5% do plano\./.test(frases) && /2 deles foram lidos na sua própria Bíblia\./.test(frases)
+    && /1 delas era nova para você\./.test(frases) && /A versão mais alta foi Prata\./.test(frases) && /Foi o primeiro que você marcou no ano\./.test(frases) && cartoesDe(m2).find((k) => k.id === 'versiculos').desenho.includes('Salmos 23.1') && /E 1 anotação escrita\./.test(frases)
+    && /10 dias seguidos/.test(frases),
+  'retrospectiva v2: as frases dos cartões dizem só o que existe (' + frases.slice(0, 140) + '...)');
+  checar(/dias de leitura numa quinta-feira/.test(textoDe(m3)) && /Cerca de \d+ (minutos|horas) de leitura, pela estimativa de cada dia\./.test(textoDe(m3)),
+    'retrospectiva v2: o dia da semana e o tempo de leitura nos cartões');
+  checar(!/[—–!]|jornada|incrível|transforma|poderos|mergulh|épic|faltou|perdeu|deixou de|menos que|mais que/i.test(frases + ' ' + textoDe(m3)),
+    'retrospectiva v2: os textos sem exagero, sem o que faltou e sem comparação');
   const linhas = R.linhasMinhas(m).concat(R.linhasDaCelula(ano)).map(([v, r]) => v + ' ' + r).join(' | ');
   checar(!/[—–!]|jornada|incrível|transforma|poderos|mergulh/i.test(linhas) && !/^0 /.test(linhas), 'retrospectiva: os textos dos números sem exagero e sem zeros (' + linhas.slice(0, 120) + '...)');
 }
