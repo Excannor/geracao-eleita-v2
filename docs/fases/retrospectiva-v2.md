@@ -154,3 +154,35 @@ frases da fase 1 (`frasesMinhas`) saiu: as frases agora moram nos cartões.
   imagem e o "Ver de novo"; movimento reduzido; um ano cheio montado no aparelho com os 13 cartões e
   todos os desenhos; nenhum cartão maior que 390x844; o X e o voltar do aparelho fecham; e a
   retrospectiva abrindo sem rede, recarregada, depois da primeira abertura.
+
+## Fase 3 · A imagem para story
+
+**O desenho** (`desenharAno`, 1080x1920, no aparelho, com as peças de `01d-story.js`). É o visual dos
+cartões, alinhado à esquerda:
+- o fundo grafite `#1b1c1a` (o mesmo das outras imagens do app), sem o brilho de antes;
+- o rótulo pequeno em maiúsculas ("MEU ANO NA PALAVRA" ou "O ANO DA CÉLULA" e o nome dela);
+- o ano grande em sálvia;
+- só na imagem da pessoa, e só com 7 dias com a Palavra ou mais: o mapa do ano, como no cartão
+  (os dias lidos em sálvia; os dias depois de hoje não aparecem);
+- até 5 números: o primeiro num bloco largo em sálvia, os outros em blocos grafite, dois a dois.
+  O rótulo quebra em até 2 linhas e encolhe se precisar;
+- a marca no pé, logo acima da faixa de baixo, como antes.
+
+O conjunto fica centrado entre as faixas de 250px do Instagram, e nada além do fundo entra nelas (o
+teste confere pixel a pixel).
+
+**Os números** (`numerosDoStory`). Da pessoa: dias com a Palavra, capítulos, a maior sequência,
+livros terminados e temporadas concluídas. Faltando algum (zero, ou sequência de 1 dia), entram os
+dias do plano, o tempo de leitura (em horas a partir de 2 horas: "horas de leitura, estimadas") e as
+semanas completas, nessa ordem. Da célula: os mesmos números somados do cartão (dias do plano, capítulos,
+temporadas, encontros e metas do calendário, sem zeros). O cartão de resumo continua com os seus 6.
+
+**Ficou de fora:** uma imagem por cartão (opcional no pedido). A imagem única já leva o mapa e os 5
+números; imagens por cartão pediriam um desenho em canvas para cada desenho de CSS.
+
+**Testes.**
+- `teste.mjs` (+1, 1706): os 5 números e a ordem; a reserva quando faltam (com as horas); o mapa só
+  com 7 dias ou mais; ano vazio sem números.
+- `ferramentas/teste-retrospectiva.mjs` (45 por tema): as imagens da Ana, da célula e do ano cheio
+  saem do aparelho; os 5 números da Ana, sem mapa; o ano cheio com mapa e 5 números; 1080x1920 e as
+  faixas de 250px só com o fundo nas três.

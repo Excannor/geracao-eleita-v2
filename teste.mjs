@@ -2112,6 +2112,13 @@ const historia = (raridades, fonte = 'bau') => ({ eventos: Object.fromEntries(ra
   'retrospectiva v2: as frases dos cartões dizem só o que existe (' + frases.slice(0, 140) + '...)');
   checar(/dias de leitura numa quinta-feira/.test(textoDe(m3)) && /Cerca de \d+ (minutos|horas) de leitura, pela estimativa de cada dia\./.test(textoDe(m3)),
     'retrospectiva v2: o dia da semana e o tempo de leitura nos cartões');
+  // a imagem para story (fase 3): até 5 números, os dias com a Palavra na frente; o tempo em horas
+  const rotulosStory = (x) => R.numerosDoStory(x).map(([, r]) => r).join(' | ');
+  const semCinco = { ...m2, minutos: 150, livros: [], temporadas: [], maiorSequencia: 0 };
+  checar(rotulosStory(m2) === 'dias com a Palavra | capítulos | dias seguidos, a maior sequência do ano | livro terminado | temporadas concluídas'
+    && rotulosStory(semCinco) === 'dias com a Palavra | capítulos | dias do plano lidos | horas de leitura, estimadas | semanas completas' && R.numerosDoStory(semCinco)[3][0] === '3'
+    && R.dadosMeus(m2).mapa === m2 && R.dadosMeus({ ...m2, diasComAPalavra: 6 }).mapa === null && !R.numerosDoStory(vazio).length,
+  'retrospectiva v2: a imagem leva até 5 números, na ordem do ano, sem zeros, e o mapa só com 7 dias ou mais (' + rotulosStory(m2) + ')');
   checar(!/[—–!]|jornada|incrível|transforma|poderos|mergulh|épic|faltou|perdeu|deixou de|menos que|mais que/i.test(frases + ' ' + textoDe(m3)),
     'retrospectiva v2: os textos sem exagero, sem o que faltou e sem comparação');
   const linhas = R.linhasMinhas(m).concat(R.linhasDaCelula(ano)).map(([v, r]) => v + ' ' + r).join(' | ');

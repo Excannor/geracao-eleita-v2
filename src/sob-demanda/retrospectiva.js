@@ -135,34 +135,123 @@
   }
 
   // ---------- as imagens para story ----------
-  // As duas no mesmo desenho: o fundo grafite das imagens do app, o título, o ano grande em sálvia e
-  // até 4 números, um por linha, dentro da área segura do Instagram.
-  function desenharAno(ctx, { titulo, sub, ano, linhas }) {
+  // 1080x1920, no visual dos cartões: fundo grafite, o rótulo pequeno, o ano grande em sálvia, o
+  // mapa do ano (só na imagem da pessoa, com 7 dias ou mais) e até 5 números em blocos: o primeiro
+  // largo, em sálvia, e os outros dois a dois. Tudo alinhado à esquerda, como nos cartões, e tudo
+  // dentro da área segura do Instagram (250px em cima e embaixo); a marca fica logo acima da faixa
+  // de baixo.
+  const STORY_NUMEROS = 5;
+  // Com poucos dias, o mapa do ano (no cartão e na imagem) seria quase todo vazio: aí ele não aparece.
+  const DATAS_NO_MAPA = 7;
+  const ESQ = 90;
+  const LARGURA = 900;
+  // Os 5 números da imagem da pessoa: os dias com a Palavra na frente, depois o que mais diz do ano.
+  // Faltando algum (zero), entra o seguinte da reserva. O tempo vai em horas a partir de 2 horas.
+  function numerosDoStory(m) {
+    const por = Object.fromEntries(linhasMinhas(m).map(([v, r, d]) => [d, [v, r]]));
+    if (m.minutos >= 120) por.minutos = [numero(Math.round(m.minutos / 60)), 'horas de leitura, estimadas'];
+    return ['dias-palavra', 'capitulos', 'sequencia', 'livros', 'temporadas', 'dias-plano', 'minutos', 'semanas']
+      .filter((d) => por[d]).slice(0, STORY_NUMEROS).map((d) => por[d]);
+  }
+  const dadosMeus = (m) => ({ titulo: 'Meu ano na Palavra', ano: m.ano, linhas: numerosDoStory(m), mapa: m.diasComAPalavra >= DATAS_NO_MAPA ? m : null });
+  const dadosDaCelula = (c, ano) => ({ titulo: 'O ano da célula', sub: c.titulo, ano, linhas: linhasDaCelula(c.anoDaCelula) });
+
+  // um retângulo de cantos redondos (sem depender de ctx.roundRect, que é recente)
+  function bloco(ctx, x, y, w, h, r, cor) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+    ctx.fillStyle = cor;
+    ctx.fill();
+  }
+  // o rótulo de um número, em até 2 linhas na largura dada (encolhe se precisar)
+  function rotuloEmLinhas(ctx, texto, largura, tamanho) {
+    for (let t = tamanho; t >= 24; t -= 2) {
+      ctx.font = CC.story.Mn(700, t);
+      const linhas = [];
+      for (const p of texto.split(' ')) {
+        const tenta = linhas.length ? linhas[linhas.length - 1] + ' ' + p : p;
+        if (linhas.length && ctx.measureText(tenta).width <= largura) linhas[linhas.length - 1] = tenta;
+        else linhas.push(p);
+      }
+      if (linhas.length <= 2 && linhas.every((l) => ctx.measureText(l).width <= largura)) return { t, linhas };
+    }
+    return { t: 24, linhas: [texto] };
+  }
+  // o mapa do ano no story: uma linha por mês, um quadrado por dia, os dias lidos em sálvia
+  function mapaNoStory(ctx, m, x, y) {
+    const lado = 18;
+    const passo = 23;
+    const lidas = new Set(m.datas);
+    for (let mes = 0; mes < 12; mes++) {
+      CC.story.escrever(ctx, MESES[mes][0].toUpperCase(), x + 8, y + mes * passo + 15, CC.story.Mn(800, 16), '#a4a99d');
+      const total = new Date(Date.UTC(m.ano, mes + 1, 0)).getUTCDate();
+      for (let d = 1; d <= total; d++) {
+        const iso = m.ano + '-' + String(mes + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+        if (iso > m.ate) break;
+        bloco(ctx, x + 30 + (d - 1) * passo, y + mes * passo, lado, lado, 4, lidas.has(iso) ? '#c9d98f' : 'rgba(238,240,234,.09)');
+      }
+    }
+    return 12 * passo;
+  }
+  function desenharAno(ctx, { titulo, sub, ano, linhas, mapa }) {
     const S = CC.story;
     const { L, A, SEGURA } = S;
     ctx.fillStyle = '#1b1c1a';
     ctx.fillRect(0, 0, L, A);
-    const brilho = ctx.createRadialGradient(L / 2, SEGURA + 360, 0, L / 2, SEGURA + 360, 700);
-    brilho.addColorStop(0, 'rgba(200,218,140,.16)');
-    brilho.addColorStop(1, 'rgba(200,218,140,0)');
-    ctx.fillStyle = brilho;
-    ctx.fillRect(0, 0, L, A);
-    let y = SEGURA + 110;
-    // o título pode ser longo ("O ano da Célula Videira"): encolhe para caber em 920px
-    let t = 64;
+    const ls = linhas.slice(0, STORY_NUMEROS);
+    // as alturas, para centrar o conjunto entre a faixa de cima e a marca
+    const altoTitulo = 60 + (sub ? 70 : 0);
+    const altoAno = 220;
+    const altoMapa = mapa ? 276 + 56 : 0;
+    const altoHeroi = ls.length ? 180 : 0;
+    const pares = Math.ceil((ls.length - 1) / 2);
+    const altoPares = pares > 0 ? pares * 180 + (pares - 1) * 20 : 0;
+    const topo = SEGURA + 40;
+    const fundo = A - SEGURA - 190;
+    let y = topo + Math.max(0, (fundo - topo - (altoTitulo + altoAno + altoMapa + altoHeroi + altoPares)) / 2);
+    // o rótulo pequeno, em maiúsculas, e o nome da célula
+    let t = 38;
     ctx.font = S.Mn(800, t);
-    while (ctx.measureText(titulo).width > 920 && t > 36) { t -= 2; ctx.font = S.Mn(800, t); }
-    S.escrever(ctx, titulo, L / 2, y, S.Mn(800, t), '#eef0ea');
-    if (sub) { y += 64; S.escrever(ctx, sub, L / 2, y, S.Mn(700, 44), '#a4a99d'); }
-    y += sub ? 210 : 250;
-    S.escrever(ctx, String(ano), L / 2, y, S.Mn(800, 230), '#c9d98f', { espaco: -6 });
-    y += 180;
-    for (const [valor, rotulo] of linhas.slice(0, 4)) {
-      S.escrever(ctx, valor, L / 2, y, S.Mn(800, 120), '#eef0ea', { espaco: -3 });
-      y += 66;
-      S.escrever(ctx, rotulo, L / 2, y, S.Mn(700, 42), '#a4a99d');
-      y += 140;
+    S.escrever(ctx, titulo.toUpperCase(), ESQ, y + 36, S.Mn(800, t), '#a4a99d', { alinhar: 'left', espaco: 5 });
+    y += 60;
+    if (sub) {
+      t = 56;
+      ctx.font = S.Mn(800, t);
+      while (ctx.measureText(sub).width > LARGURA && t > 32) { t -= 2; ctx.font = S.Mn(800, t); }
+      S.escrever(ctx, sub, ESQ, y + 56, S.Mn(800, t), '#eef0ea', { alinhar: 'left' });
+      y += 70;
     }
+    // o ano
+    S.escrever(ctx, String(ano), ESQ - 8, y + 186, S.Mn(800, 230), '#c9d98f', { alinhar: 'left', espaco: -8 });
+    y += altoAno;
+    if (mapa) { y += 10; y += mapaNoStory(ctx, mapa, ESQ, y); y += 46; }
+    // o primeiro número, largo, em sálvia
+    if (ls.length) {
+      const [v, r] = ls[0];
+      bloco(ctx, ESQ, y, LARGURA, 160, 36, '#c8da8c');
+      ctx.font = S.Mn(800, 116);
+      const wv = ctx.measureText(v).width;
+      S.escrever(ctx, v, ESQ + 40, y + 122, S.Mn(800, 116), '#151615', { alinhar: 'left', espaco: -3 });
+      const rr = rotuloEmLinhas(ctx, r, LARGURA - 40 - wv - 70, 40);
+      const meio = y + 80 - ((rr.linhas.length - 1) * rr.t * 1.2) / 2 + rr.t * 0.35;
+      rr.linhas.forEach((l, i) => S.escrever(ctx, l, ESQ + 40 + wv + 30, meio + i * rr.t * 1.2, S.Mn(700, rr.t), '#151615', { alinhar: 'left' }));
+      y += 180;
+    }
+    // os outros, dois a dois
+    const w = (LARGURA - 20) / 2;
+    ls.slice(1).forEach(([v, r], i) => {
+      const x = ESQ + (i % 2) * (w + 20);
+      const y0 = y + Math.floor(i / 2) * 200;
+      bloco(ctx, x, y0, w, 180, 32, '#2e302c');
+      S.escrever(ctx, v, x + 34, y0 + 88, S.Mn(800, 80), '#eef0ea', { alinhar: 'left', espaco: -2 });
+      const rr = rotuloEmLinhas(ctx, r, w - 68, 32);
+      rr.linhas.forEach((l, j) => S.escrever(ctx, l, x + 34, y0 + 128 + j * rr.t * 1.2, S.Mn(700, rr.t), '#b4b9ac', { alinhar: 'left' }));
+    });
     S.marca(ctx, A - SEGURA - 80, { cor: '#c9d98f', corFraca: '#a4a99d' });
   }
   async function compartilhar(dados, nomeArquivo, texto) {
@@ -218,8 +307,6 @@
   const NOME_RARIDADE = { linho: 'Linho', bronze: 'Bronze', prata: 'Prata', ouro: 'Ouro', gloria: 'Glória' };
   const SELOS_NO_CARTAO = 12;
   const LOMBADAS_NO_CARTAO = 12;
-  // Com poucos dias, o mapa do ano seria quase todo vazio: aí ele não aparece.
-  const DATAS_NO_MAPA = 7;
   const diasNoMes = (ano, m) => new Date(Date.UTC(ano, m + 1, 0)).getUTCDate();
   const tempoDeLeitura = (min) => (min < 120 ? CC.plural(min, 'minuto', 'minutos') : CC.plural(Math.round(min / 60), 'hora', 'horas'));
 
@@ -422,14 +509,14 @@
     const deNovo = el.querySelector('[data-retro-de-novo]');
     if (deNovo) deNovo.onclick = () => mostrar(0, true);
     const meu = el.querySelector('[data-story-meu]');
-    if (meu) meu.onclick = () => compartilhar({ titulo: 'Meu ano na Palavra', ano, linhas: linhasMinhas(m) }, 'geracao-eleita-meu-ano-' + ano + '.png', 'Meu ano na Palavra, no Geração Eleita.');
+    if (meu) meu.onclick = () => compartilhar(dadosMeus(m), 'geracao-eleita-meu-ano-' + ano + '.png', 'Meu ano na Palavra, no Geração Eleita.');
     el.querySelectorAll('[data-story-celula]').forEach((b) => {
       const c = cels.find((x) => x.id === b.dataset.storyCelula);
-      b.onclick = () => compartilhar({ titulo: 'O ano da célula', sub: c.titulo, ano, linhas: linhasDaCelula(c.anoDaCelula) }, 'geracao-eleita-ano-da-celula-' + ano + '.png', 'O ano da nossa célula, no Geração Eleita.');
+      b.onclick = () => compartilhar(dadosDaCelula(c, ano), 'geracao-eleita-ano-da-celula-' + ano + '.png', 'O ano da nossa célula, no Geração Eleita.');
     });
     mostrar(pos, !continua);
   }
 
   CC.retrospectivaTela = tela;
-  CC.retrospectiva = { anoDaRetrospectiva, meuAno, linhasMinhas, linhasDaCelula, cartoes, desenharAno };
+  CC.retrospectiva = { anoDaRetrospectiva, meuAno, linhasMinhas, linhasDaCelula, numerosDoStory, dadosMeus, dadosDaCelula, cartoes, desenharAno };
 })(window.CC);

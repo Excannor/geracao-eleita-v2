@@ -167,10 +167,14 @@ try {
   const salvarStory = async (expr, nome) => {
     const b64 = await av('(async () => { await CC.story.prepararFontes(); const c = CC.story.tela(); CC.retrospectiva.desenharAno(c.getContext("2d"), ' + expr + '); return c.toDataURL("image/png").split(",")[1]; })()');
     if (!CAPTURAS || !b64) return !!b64;
-    mkdirSync(join(CAPTURAS, 'R3.4'), { recursive: true });
-    writeFileSync(join(CAPTURAS, 'R3.4', nome + '.png'), Buffer.from(b64, 'base64'));
+    mkdirSync(join(CAPTURAS, 'STORY'), { recursive: true });
+    writeFileSync(join(CAPTURAS, 'STORY', nome + '.png'), Buffer.from(b64, 'base64'));
     return true;
   };
+  // A imagem respeita a área segura do Instagram: nas faixas de 250px de cima e de baixo, só o fundo.
+  const faixasLimpas = (expr) => av('(async () => { await CC.story.prepararFontes(); const c = CC.story.tela(); const x = c.getContext("2d"); CC.retrospectiva.desenharAno(x, ' + expr + ');'
+    + ' const limpa = (y0) => { const d = x.getImageData(0, y0, 1080, 250).data; for (let i = 0; i < d.length; i += 4) if (d[i] !== 27 || d[i + 1] !== 28 || d[i + 2] !== 26) return false; return true; };'
+    + ' return c.width === 1080 && c.height === 1920 && limpa(0) && limpa(1670); })()');
 
   for (const tema of ['claro', 'escuro']) {
     await temaDe(tema);
@@ -268,8 +272,14 @@ try {
     ok(await av('!!document.querySelector(".retro-cartao.ativo [data-story-meu]") && !!document.querySelector(".retro-cartao.ativo [data-retro-de-novo]")'), 'o resumo tem o botão da imagem para o story e o "Ver de novo"');
     ok(await av('document.documentElement.scrollWidth <= 390'), 'nada passa da largura da tela');
     // as imagens para story: geradas no aparelho
-    ok(await salvarStory('{ titulo: "Meu ano na Palavra", ano: 2026, linhas: CC.retrospectiva.linhasMinhas(CC.retrospectiva.meuAno(2026)) }', 'r3.4-story-meu-ano'), 'a imagem "Meu ano na Palavra" sai do aparelho');
-    ok(await salvarStory('{ titulo: "O ano da célula", sub: "Célula Videira", ano: 2026, linhas: CC.retrospectiva.linhasDaCelula(' + JSON.stringify(ano) + ') }', 'r3.4-story-ano-da-celula'), 'a imagem "O ano da célula" também');
+    const exprMeu = 'CC.retrospectiva.dadosMeus(CC.retrospectiva.meuAno(2026))';
+    const exprCelula = 'CC.retrospectiva.dadosDaCelula({ titulo: "Célula Videira", anoDaCelula: ' + JSON.stringify(ano) + ' }, 2026)';
+    ok(await salvarStory(exprMeu, 'v2-story-meu-ano-ana-' + tema), 'a imagem "Meu ano na Palavra" sai do aparelho');
+    ok(await salvarStory(exprCelula, 'v2-story-ano-da-celula-' + tema), 'a imagem "O ano da célula" também');
+    const numerosAna = await av('JSON.stringify(' + exprMeu + '.linhas.map(([v, r]) => v + " " + r))');
+    ok(numerosAna === JSON.stringify(['1 dia com a Palavra', '130 capítulos', '3 livros terminados', '4 temporadas concluídas', '40 dias do plano lidos']) && await av('!' + exprMeu + '.mapa'),
+      'a imagem da Ana: 5 números, os dias com a Palavra na frente, e sem o mapa do ano (1 dia só) (' + numerosAna + ')');
+    ok(await faixasLimpas(exprMeu) && await faixasLimpas(exprCelula), 'as duas imagens têm 1080x1920 e deixam livres as faixas de 250px de cima e de baixo');
     await av('window.__aviso = ""; const a = CC.avisar; CC.avisar = (t) => { window.__aviso = t; a(t); }; 1');
     await av(q('.retro-cartao.ativo [data-story-meu]') + '.click(); 1');
     ok(await esperar('/Imagem baixada|Toque de novo/.test(window.__aviso)', 10000), 'o botão "Imagem para o story" gera a imagem (' + await av('window.__aviso') + ')');
@@ -320,6 +330,9 @@ try {
       await capturar('v2-cheio-' + String(i + 1).padStart(2, '0') + '-' + await av('document.querySelector(".retro-cartao.ativo").dataset.cartao') + '-' + tema);
       await av(q('[data-proximo]') + '.click(); 1');
     }
+    ok(await salvarStory('CC.retrospectiva.dadosMeus(CC.retrospectiva.meuAno(2026))', 'v2-story-meu-ano-cheio-' + tema) && await faixasLimpas('CC.retrospectiva.dadosMeus(CC.retrospectiva.meuAno(2026))')
+      && await av('(() => { const d = CC.retrospectiva.dadosMeus(CC.retrospectiva.meuAno(2026)); return !!d.mapa && d.linhas.length === 5 && d.linhas[0][1] === "dias com a Palavra" && d.linhas[2][1] === "dias seguidos, a maior sequência do ano"; })()'),
+    'a imagem do ano cheio: o mapa do ano e 5 números (dias com a Palavra, capítulos, sequência...), dentro da área segura');
     await av('CC.estado = CC.__estado; CC.hojeIso = CC.__hojeRetro; 1');
     // fechar: o X sai da tela (volta para onde a pessoa estava)
     await av(q('[data-fechar]') + '.click(); 1');
