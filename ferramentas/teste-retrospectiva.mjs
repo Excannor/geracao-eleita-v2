@@ -247,7 +247,7 @@ try {
       && await av('!!document.querySelector("[data-fechar][aria-label=Fechar]") && !!document.querySelector("[data-proximo][aria-label]") && !!document.querySelector("[data-retro-aviso][aria-live]")'),
     'para o leitor de tela: cada cartão tem nome, os botões têm rótulo e a troca de cartão é anunciada');
     // contraste do número e das frases sobre o fundo de cada cartão (4,5 ou mais)
-    const contrastes = await av(`(() => {
+    const medirContraste = () => av(`(() => {
       const rgb = (c) => (c.match(/[\\d.]+/g) || []).slice(0, 3).map(Number);
       const lum = (c) => { const [r, g, b] = rgb(c).map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
       const razao = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
@@ -257,12 +257,32 @@ try {
       for (const s of raiz.querySelectorAll('.retro-cartao')) {
         raiz.dataset.fundo = [...s.classList].find((c) => c.startsWith('fundo-')).slice(6);
         const fundo = getComputedStyle(raiz).backgroundColor;
-        for (const el of s.querySelectorAll('.retro-valor span, .retro-frase, .retro-rotulo, .retro-numeros span, .retro-pergunta, .retro-legenda li, .retro-pessoas li, .retro-capas .cap')) saida.push([s.dataset.cartao, razao(getComputedStyle(el).color, fundo)]);
+        for (const el of s.querySelectorAll('.retro-valor span, .retro-frase, .retro-rotulo, .retro-numeros span, .retro-pergunta, .retro-legenda li, .retro-pessoas li, .retro-capas li, .retro-ajustes label, .retro-arroba')) saida.push([s.dataset.cartao, razao(getComputedStyle(el).color, fundo)]);
       }
       raiz.style.transition = '';
       return saida.filter(([, r]) => r < 4.5).map(([c, r]) => c + ' ' + r.toFixed(2)).join('; ') || 'ok';
     })()`);
-    ok(contrastes === 'ok', 'o texto de todos os cartões tem contraste de 4,5 ou mais sobre o fundo (' + contrastes + ')');
+    // os estilos (fase 5): a escolha fica no aparelho, e o contraste vale em cada um
+    const escolher = async (estilo) => { await av('document.querySelector("[data-retro-estilo=' + estilo + ']").click(); 1'); await dormir(150); };
+    for (const estilo of ['papel', 'noite', 'salvia']) {
+      await escolher(estilo);
+      const contrastes = await medirContraste();
+      ok(contrastes === 'ok' && await av('document.querySelector("[data-retro]").dataset.estilo') === estilo
+        && await av('document.querySelector("[data-retro-estilo=' + estilo + ']").getAttribute("aria-pressed")') === 'true',
+      'estilo ' + estilo + ': escolhido, marcado, e todo texto de todo cartão com contraste de 4,5 ou mais (' + contrastes + ')');
+    }
+    await escolher('noite');
+    await av('CC.redesenhar(); 1');
+    await esperar(q('[data-retro] .retro-cartao.ativo'), 6000);
+    ok(await av('document.querySelector("[data-retro]").dataset.estilo') === 'noite' && await av('localStorage.getItem("cc.retro.estilo")') === 'noite', 'o estilo escolhido fica guardado no aparelho e volta no redesenho');
+    await escolher('salvia');
+    // o @: ligado de saída para quem tem conta, no alto; desligado some e fica assim
+    ok(await av('!document.querySelector("[data-retro-mostra-arroba]").hidden') && /^@an/.test(await texto('[data-retro-mostra-arroba]')) && await av(q('[data-retro-arroba]') + '.checked'),
+      'o @ da Ana aparece no alto, com a opção "Mostrar meu @" ligada');
+    await av(q('[data-retro-arroba]') + '.click(); 1');
+    await dormir(150);
+    ok(await av('document.querySelector("[data-retro-mostra-arroba]").hidden') && await av('localStorage.getItem("cc.retro.arroba")') === '0', 'desligado, o @ some e a escolha fica no aparelho');
+    await av(q('[data-retro-arroba]') + '.click(); 1');
     await av('document.querySelector("[data-retro]").dataset.fundo = "salvia"; 1');
     for (let i = 2; i < 15; i++) {
       await av(q('[data-proximo]') + '.click(); 1');
@@ -321,7 +341,7 @@ try {
     const rico = (await texto('[data-meu-ano]')).replace(/ /g, ' ');
     ok(/Pela tradição: /.test(rico) && /Livros de autoria incerta ficam fora desta conta\./.test(rico) && /Qual foi o livro que mais falou com você em 2026\?/.test(rico)
       && await av('document.querySelectorAll(".retro-capas li").length') === 5 && await av('document.querySelectorAll(".retro-pessoas li").length') === 5
-      && await av('!!document.querySelector(".retro-pizza > span") && document.querySelectorAll(".retro-pilha-barra i").length >= 2'),
+      && await av('document.querySelectorAll(".retro-pizza svg path").length >= 2 && document.querySelectorAll(".retro-capas .capa").length === 5 && document.querySelectorAll(".retro-pilha-barra i").length >= 2'),
     'fase 4 no ano cheio: os gêneros em barra, a pizza dos lugares, 5 personagens, 5 capas, o autor pela tradição e a pergunta do fim');
     ok(semExagero(rico) && !/faltou|perdeu|deixou de|faltam|ranking|mais que|menos que/i.test(rico) && /A versão mais alta foi Ouro\./.test(rico) && /Salmos 23\.1Foi o primeiro que você marcou no ano\./.test(rico) && /E 1 anotação escrita\./.test(rico)
       && /3 deles foram lidos na sua própria Bíblia\./.test(rico) && /Contada como a chama conta, com os escudos\./.test(rico),
@@ -337,6 +357,25 @@ try {
     ok(await salvarStory('CC.retrospectiva.dadosMeus(CC.retrospectiva.meuAno(2026))', 'v2-story-meu-ano-cheio-' + tema) && await faixasLimpas('CC.retrospectiva.dadosMeus(CC.retrospectiva.meuAno(2026))')
       && await av('(() => { const d = CC.retrospectiva.dadosMeus(CC.retrospectiva.meuAno(2026)); return !!d.mapa && d.linhas.length === 5 && d.linhas[0][1] === "dias com a Palavra" && d.linhas[2][1] === "dias seguidos, a maior sequência do ano"; })()'),
     'a imagem do ano cheio: o mapa do ano e 5 números (dias com a Palavra, capítulos, sequência...), dentro da área segura');
+    for (const estilo of ['papel', 'noite']) {
+      await av('localStorage.setItem("cc.retro.estilo", "' + estilo + '"); CC.redesenhar(); 1');
+      await esperar('document.querySelector("[data-retro]") && document.querySelector("[data-retro]").dataset.estilo === "' + estilo + '"', 6000);
+      await av(q('[data-retro-de-novo]') + '.click(); document.getElementById("aviso-flutuante")?.remove(); 1');
+      for (let i = 0; i < 19; i++) {
+        await capturar('v2-' + estilo + '-' + String(i + 1).padStart(2, '0') + '-' + await av('document.querySelector(".retro-cartao.ativo").dataset.cartao') + '-' + tema);
+        await av(q('[data-proximo]') + '.click(); 1');
+      }
+      ok(await av('getComputedStyle(document.querySelector("[data-retro]"), "::before").backgroundImage.startsWith("url(\\"data:image/svg+xml")')
+        && await av('[...document.querySelectorAll(".retro-cartao.ativo .retro-enfeite g")].some((g) => getComputedStyle(g).display !== "none")')
+        && await av('document.documentElement.scrollWidth <= 390 && [...document.querySelectorAll(".retro-cartao")].every((s) => { s.hidden = false; const ok = s.scrollHeight <= s.clientHeight + 1; s.hidden = !s.classList.contains("ativo"); return ok; })'),
+      'estilo ' + estilo + ': a textura e o enfeite feitos no aparelho, e nenhum cartão passa da tela');
+    }
+    await av('localStorage.setItem("cc.retro.estilo", "salvia"); 1');
+    // sem conta (sem @), a opção nem aparece e nada vai no alto
+    await av('CC.__quem = CC.quem; CC.quem = null; CC.redesenhar(); 1');
+    await esperar(q('[data-retro] .retro-cartao.ativo'), 6000);
+    ok(await av('!document.querySelector("[data-retro-arroba]") && document.querySelector("[data-retro-mostra-arroba]").hidden'), 'sem @, nem a opção nem o @ aparecem');
+    await av('CC.quem = CC.__quem; 1');
     await av('CC.estado = CC.__estado; CC.hojeIso = CC.__hojeRetro; 1');
     // fechar: o X sai da tela (volta para onde a pessoa estava)
     await av(q('[data-fechar]') + '.click(); 1');

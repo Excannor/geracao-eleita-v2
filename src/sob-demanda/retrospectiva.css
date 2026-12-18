@@ -6,6 +6,7 @@
 .retro {
   --r-fundo: #1b1c1a; --r-tinta: #eef0ea; --r-fraca: #b4b9ac; --r-acento: #c9d98f; --r-vazio: rgba(238, 240, 234, .13);
   --r-botao: #c8da8c; --r-botao-tinta: #151615;
+  --r-c0: #151615; --r-c1: #5a6b2a; --r-c2: #fbfcf6; --r-c3: #8fa24e; --r-c4: #3a3d37; --r-c5: #e9e3d3; --r-c6: #b4b9ac; --r-c7: #2c3324;
   position: fixed; inset: 0; z-index: 158; overflow: hidden;
   background: var(--r-fundo); color: var(--r-tinta); font-family: var(--fonte-ui);
   transition: background-color .35s ease;
@@ -14,14 +15,22 @@
 .retro[data-fundo="oliva"], .fundo-oliva { --r-fundo: #3f4c18; --r-tinta: #f2f5e6; --r-fraca: #cfd9ad; --r-acento: #c8da8c; --r-vazio: rgba(242, 245, 230, .16); --r-botao: #c8da8c; --r-botao-tinta: #151615; }
 .retro[data-fundo="palido"], .fundo-palido { --r-fundo: #dfe8c1; --r-tinta: #151615; --r-fraca: #4f5a36; --r-acento: #5a6b2a; --r-vazio: rgba(21, 22, 21, .1); --r-botao: #151615; --r-botao-tinta: #ffffff; }
 .retro[data-fundo="chama"], .fundo-chama { --r-fundo: #b3321a; --r-tinta: #fff7f2; --r-fraca: #ffd9cc; --r-acento: #ffd2a8; --r-vazio: rgba(255, 247, 242, .2); --r-botao: #fff7f2; --r-botao-tinta: #151615; }
-:root[data-tema="escuro"] .retro[data-fundo="palido"], :root[data-tema="escuro"] .fundo-palido { --r-fundo: #2c3324; --r-tinta: #eef0ea; --r-fraca: #b9c29f; --r-acento: #c9d98f; --r-vazio: rgba(238, 240, 234, .12); --r-botao: #c8da8c; --r-botao-tinta: #151615; }
-:root[data-tema="escuro"] .retro[data-fundo="chama"], :root[data-tema="escuro"] .fundo-chama { --r-fundo: #8f2814; }
-:root[data-tema="escuro"] .retro[data-fundo="salvia"], :root[data-tema="escuro"] .fundo-salvia { --r-fundo: #bfd083; }
+:root[data-tema="escuro"] .retro[data-estilo="salvia"][data-fundo="palido"], :root[data-tema="escuro"] .retro[data-estilo="salvia"] .fundo-palido {
+  --r-c0: #eef0ea; --r-c1: #c8da8c; --r-c2: #8fa24e; --r-c3: #b4b9ac; --r-c4: #e9e3d3; --r-c5: #6f7f34; --r-c6: #f8f9f4; --r-c7: #a4a99d;
+  --r-fundo: #2c3324; --r-tinta: #eef0ea; --r-fraca: #b9c29f; --r-acento: #c9d98f; --r-vazio: rgba(238, 240, 234, .12); --r-botao: #c8da8c; --r-botao-tinta: #151615; }
+:root[data-tema="escuro"] .retro[data-estilo="salvia"][data-fundo="chama"], :root[data-tema="escuro"] .retro[data-estilo="salvia"] .fundo-chama { --r-fundo: #8f2814; }
+:root[data-tema="escuro"] .retro[data-estilo="salvia"][data-fundo="salvia"], :root[data-tema="escuro"] .retro[data-estilo="salvia"] .fundo-salvia { --r-fundo: #bfd083; }
 
 /* a barra de progresso, o X e as duas áreas de toque (esquerda volta, direita avança) */
-.retro-progresso { position: absolute; z-index: 3; top: calc(14px + env(safe-area-inset-top)); left: 16px; right: 68px; display: flex; gap: 4px; }
-.retro-progresso i { flex: 1; height: 4px; border-radius: 2px; background: var(--r-vazio); transition: background-color .25s ease; }
-.retro-progresso i.feito { background: var(--r-tinta); }
+/* os pontinhos de página, na base; o atual vira um traço */
+.retro-progresso { position: absolute; z-index: 3; bottom: calc(18px + env(safe-area-inset-bottom)); left: 16px; right: 16px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; pointer-events: none; }
+.retro-progresso i { flex: none; width: 6px; height: 6px; border-radius: 3px; background: var(--r-vazio); transition: width .25s ease, background-color .25s ease; }
+.retro-progresso i.feito { background: var(--r-fraca); }
+.retro-progresso i.atual { width: 20px; background: var(--r-tinta); }
+/* o @ da pessoa, pequeno, no alto (só se ela quiser) */
+.retro-arroba { position: absolute; z-index: 3; top: calc(16px + env(safe-area-inset-top)); left: 64px; right: 64px; margin: 0; overflow: hidden; color: var(--r-fraca);
+  font-size: .8125rem; font-weight: 800; letter-spacing: .02em; text-align: center; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.retro-arroba[hidden] { display: none; }
 .retro-fechar { position: absolute; z-index: 4; top: calc(-2px + env(safe-area-inset-top)); right: 8px; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--r-tinta); cursor: pointer; }
 .retro-fechar svg { width: 26px; height: 26px; stroke: currentColor; }
 .retro-toque { position: absolute; z-index: 1; top: 0; bottom: 0; padding: 0; border: 0; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -32,13 +41,13 @@
 
 /* o cartão: o conteúdo não pega o toque (ele passa para as áreas de baixo), só os botões */
 .retro-cartao { position: absolute; z-index: 2; inset: 0; display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 520px; margin: 0 auto;
-  padding: calc(64px + env(safe-area-inset-top)) 24px calc(28px + env(safe-area-inset-bottom)); pointer-events: none; outline: none; }
+  padding: calc(64px + env(safe-area-inset-top)) 24px calc(48px + env(safe-area-inset-bottom)); pointer-events: none; outline: none; }
 .retro-cartao[hidden] { display: none; }
 /* o conteúdo fica no meio da altura; "safe": se um dia não couber, cola no alto em vez de sumir */
 .retro-cartao { justify-content: safe center; }
-.retro-cartao button { pointer-events: auto; }
+.retro-cartao button, .retro-cartao label { pointer-events: auto; }
 .retro-cartao .retro-rotulo { margin: 0; color: var(--r-fraca); font-size: .8125rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
-.retro-rotulo span { display: block; margin-top: 4px; color: var(--r-tinta); font-size: 1.25rem; letter-spacing: 0; text-transform: none; }
+.retro-rotulo .titulo { display: block; margin-top: 4px; color: var(--r-tinta); font-size: 1.25rem; letter-spacing: 0; text-transform: none; }
 .retro-cartao { color: var(--r-tinta); }
 .retro-cartao .retro-valor { display: grid; gap: 6px; margin: 8px 0 0; color: var(--r-tinta); font: 800 1rem/1.2 var(--fonte-ui); letter-spacing: 0; }
 .retro-valor b { font-size: clamp(5.25rem, 30vw, 9.25rem); line-height: .9; letter-spacing: -.04em; }
@@ -118,21 +127,25 @@
 .retro-legenda li i { flex: none; width: 14px; height: 14px; border-radius: 4px; }
 .retro-legenda li b { margin-left: auto; font-weight: 800; }
 .retro-pizza { display: grid; grid-template-columns: 132px minmax(0, 1fr); align-items: center; gap: 18px; margin: 10px 0 4px; }
-.retro-pizza > span { width: 132px; height: 132px; border-radius: 50%; }
+.retro-pizza svg { display: block; width: 132px; height: 132px; }
+.retro-pizza path, .retro-pizza circle { stroke: var(--r-fundo); stroke-width: .035; stroke-linejoin: round; }
 .retro-pizza .retro-legenda { font-size: .875rem; }
 .retro-pessoas { display: grid; gap: 10px; margin: 10px 0 4px; padding: 0; list-style: none; }
 .retro-pessoas li { display: grid; grid-template-columns: minmax(0, 9.5em) minmax(0, 1fr) auto; align-items: center; gap: 10px; font-weight: 700; }
 .retro-pessoas li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .retro-pessoas li i { height: 12px; width: calc(var(--f) * 100%); min-width: 6px; border-radius: 6px; background: var(--r-acento); }
 .retro-pessoas li b { font-weight: 800; }
-.retro-capas { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 10px 0 4px; padding: 0; list-style: none; }
-.retro-capas li { display: grid; gap: 6px; min-width: 0; }
-.retro-capas .capa { position: relative; display: flex; flex-direction: column; justify-content: space-between; aspect-ratio: 2 / 3; padding: 8px 6px; overflow: hidden; border-radius: 4px 8px 8px 4px;
+.retro-capas { display: grid; gap: 12px; margin: 10px 0 4px; }
+.retro-capas .fila { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.retro-capas .capa { display: flex; flex-direction: column; justify-content: space-between; aspect-ratio: 2 / 3; padding: 8px 6px; overflow: hidden; border-radius: 4px 8px 8px 4px;
   background: var(--capa, #c8da8c); color: var(--capa-tinta, #151615); box-shadow: inset 5px 0 0 rgba(0, 0, 0, .18); }
 .retro-capas .capa small { font-size: .6875rem; font-weight: 800; opacity: .7; }
 .retro-capas .capa b { font-size: 1.375rem; font-weight: 800; line-height: 1; letter-spacing: -.02em; }
-.retro-capas .cap { display: grid; color: var(--r-fraca); font-size: .75rem; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
-.retro-capas .cap b { color: var(--r-tinta); font-weight: 800; }
+.retro-capas ol { display: grid; gap: 4px; margin: 0; padding: 0 0 0 1.4em; font-size: .9375rem; }
+.retro-capas li::marker { color: var(--r-fraca); font-weight: 800; }
+.retro-capas li { padding-left: 2px; }
+.retro-capas li b { font-weight: 800; }
+.retro-capas li span { margin-left: 8px; color: var(--r-fraca); font-weight: 700; }
 .retro-capas .g-0 { --capa: #c8da8c; }
 .retro-capas .g-1 { --capa: #8fa24e; }
 .retro-capas .g-2 { --capa: #dfe8c1; }
@@ -143,3 +156,63 @@
 .retro-capas .g-7 { --capa: #e9e3d3; }
 .retro-inicial { display: grid; place-items: center; width: 120px; height: 120px; margin: 10px 0 0; border: 3px solid var(--r-acento); border-radius: 50%; color: var(--r-acento); font: 800 4rem/1 var(--fonte-biblia); }
 .retro-cartao .retro-pergunta { margin: 0; color: var(--r-tinta); font: 800 clamp(2rem, 9vw, 2.75rem)/1.12 var(--fonte-ui); letter-spacing: -.02em; }
+
+/* ---------- fase 5: os estilos ----------
+   data-estilo no .retro: "salvia" (o de cima), "papel" (Papel antigo) e "noite" (Noite). Cada estilo
+   troca as fichas de cada fundo de cartão, a textura (feita aqui, em SVG: nada baixado), o enfeite e
+   as letras (só fontes que o app já leva: Manrope com Literata no Papel antigo, Oswald com Manrope na
+   Noite). As cores são as mesmas nos dois temas do app. */
+.retro::before { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; }
+.retro-enfeite { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.retro-enfeite g { display: none; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.retro-cartao { isolation: isolate; }
+
+/* a escolha do estilo e do @, no primeiro cartão */
+.retro-ajustes { display: grid; gap: 12px; margin-top: 10px; }
+.retro-ajustes [role="group"] { display: flex; flex-wrap: wrap; gap: 8px; }
+.retro-ajustes button { min-height: 40px; padding: 0 16px; border: 2px solid var(--r-tinta); border-radius: 999px; background: transparent; color: var(--r-tinta);
+  font: 800 .875rem/1 var(--fonte-ui); cursor: pointer; }
+.retro-ajustes button[aria-pressed="true"] { background: var(--r-tinta); color: var(--r-fundo); }
+.retro-ajustes label { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; justify-self: start; font-size: .9375rem; font-weight: 700; cursor: pointer; }
+.retro-ajustes input { width: 22px; height: 22px; margin: 0; accent-color: var(--r-acento); }
+.retro-ajustes button:focus-visible, .retro-ajustes input:focus-visible { outline: 3px solid var(--r-tinta); outline-offset: 2px; }
+
+/* Papel antigo: bege, areia, caramelo e café, papel com grão, linhas finas e curvas, o ano listrado */
+.retro[data-estilo="papel"][data-fundo="grafite"], .retro[data-estilo="papel"] .fundo-grafite { --r-fundo: #2f2119; --r-tinta: #f4ebdd; --r-fraca: #d9c6a8; --r-acento: #e0a86b; --r-vazio: rgba(244, 235, 221, .14); --r-botao: #e0a86b; --r-botao-tinta: #2f2119; }
+.retro[data-estilo="papel"][data-fundo="salvia"], .retro[data-estilo="papel"] .fundo-salvia { --r-fundo: #e3d2b6; --r-tinta: #2f2119; --r-fraca: #5e4330; --r-acento: #a24a22; --r-vazio: rgba(47, 33, 25, .12); --r-botao: #2f2119; --r-botao-tinta: #f4ebdd; }
+.retro[data-estilo="papel"][data-fundo="oliva"], .retro[data-estilo="papel"] .fundo-oliva { --r-fundo: #c58b54; --r-tinta: #2a1c14; --r-fraca: #3d2819; --r-acento: #2a1c14; --r-vazio: rgba(42, 28, 20, .14); --r-botao: #2a1c14; --r-botao-tinta: #f4ebdd; }
+.retro[data-estilo="papel"][data-fundo="palido"], .retro[data-estilo="papel"] .fundo-palido { --r-fundo: #f4ebdd; --r-tinta: #2f2119; --r-fraca: #6b4d36; --r-acento: #a24a22; --r-vazio: rgba(47, 33, 25, .1); --r-botao: #2f2119; --r-botao-tinta: #f4ebdd; }
+.retro[data-estilo="papel"][data-fundo="chama"], .retro[data-estilo="papel"] .fundo-chama { --r-fundo: #96391a; --r-tinta: #fff4e8; --r-fraca: #ffd9c0; --r-acento: #ffd2a8; --r-vazio: rgba(255, 244, 232, .2); --r-botao: #fff4e8; --r-botao-tinta: #2f2119; }
+.retro[data-estilo="papel"] { --r-c0: #2f2119; --r-c1: #b5582f; --r-c2: #d79a5e; --r-c3: #fffaf0; --r-c4: #6b4d36; --r-c5: #e0b07a; --r-c6: #8c3d1d; --r-c7: #a88a6a; }
+.retro[data-estilo="papel"]::before { opacity: .5; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .45 0 0 0 0 .35 0 0 0 .35 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"); }
+.retro[data-estilo="papel"] .retro-enfeite .ondas { display: block; stroke-width: 1.2; opacity: .35; }
+.retro[data-estilo="papel"] .retro-cartao .retro-frase, .retro[data-estilo="papel"] .retro-cartao .retro-pergunta { font-family: var(--fonte-biblia); font-weight: 500; letter-spacing: 0; }
+.retro[data-estilo="papel"] .retro-cartao .retro-valor.ano b { color: transparent; -webkit-text-stroke: 3px var(--r-acento);
+  background: repeating-linear-gradient(-45deg, var(--r-acento) 0 5px, transparent 5px 11px); -webkit-background-clip: text; background-clip: text; font-size: clamp(6rem, 36vw, 11rem); }
+.retro[data-estilo="papel"] .retro-capas .capa { --capa: #e8d3b0; --capa-tinta: #2f2119; }
+.retro[data-estilo="papel"] .retro-capas .g-1, .retro[data-estilo="papel"] .retro-capas .g-5 { --capa: #c58b54; }
+.retro[data-estilo="papel"] .retro-capas .g-3, .retro[data-estilo="papel"] .retro-capas .g-7 { --capa: #a24a22; --capa-tinta: #fff4e8; }
+.retro[data-estilo="papel"] .retro-capas .g-4 { --capa: #fffaf0; }
+.retro[data-estilo="papel"] .retro-selos .arte-trofeu { --cor: #e0a86b; --cor-3d: #a86a34; }
+.retro[data-estilo="papel"] .retro-livro .pagina { fill: #fffaf0; stroke: #2f2119; }
+
+/* Noite: preto de papel amassado, Oswald em caixa alta, etiquetas brancas, rabiscos, o ano em contorno */
+.retro[data-estilo="noite"][data-fundo], .retro[data-estilo="noite"] .retro-cartao { --r-fundo: #111111; --r-tinta: #f5f5f5; --r-fraca: #b8b8b8; --r-acento: #c8da8c; --r-vazio: rgba(245, 245, 245, .14); --r-botao: #f5f5f5; --r-botao-tinta: #111111; }
+.retro[data-estilo="noite"][data-fundo="oliva"], .retro[data-estilo="noite"] .fundo-oliva { --r-fundo: #181a16; --r-fraca: #c2c6bb; }
+.retro[data-estilo="noite"][data-fundo="palido"], .retro[data-estilo="noite"] .fundo-palido { --r-fundo: #1d1d1d; --r-fraca: #bdbdbd; --r-acento: #f5f5f5; }
+.retro[data-estilo="noite"] .fundo-chama { --r-acento: #ff7a52; }
+.retro[data-estilo="noite"] { --r-c0: #c8da8c; --r-c1: #f5f5f5; --r-c2: #8fa24e; --r-c3: #7a7a7a; --r-c4: #e9e3d3; --r-c5: #4a4a4a; --r-c6: #5a6b2a; --r-c7: #bdbdbd; }
+.retro[data-estilo="noite"]::before { opacity: .06;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Cfilter id='a'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.011' numOctaves='4' seed='7'/%3E%3CfeDiffuseLighting lighting-color='%23fff' surfaceScale='3'%3E%3CfeDistantLight azimuth='225' elevation='38'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23a)'/%3E%3C/svg%3E");
+  background-size: 600px 600px; }
+.retro[data-estilo="noite"] .retro-enfeite .rabisco { display: block; stroke-width: 2.4; opacity: .55; }
+.retro[data-estilo="noite"] .retro-cartao .retro-rotulo { color: var(--r-tinta); font-family: var(--fonte-carimbo-ref); font-weight: 600; letter-spacing: .1em; }
+.retro[data-estilo="noite"] .retro-rotulo .retro-etiqueta { display: inline-block; padding: 5px 9px 4px; background: var(--r-tinta); color: var(--r-fundo); transform: rotate(-1.5deg); }
+.retro[data-estilo="noite"] .retro-valor b, .retro[data-estilo="noite"] .retro-cartao .retro-pergunta { font-family: var(--fonte-carimbo-ref); font-weight: 700; letter-spacing: 0; text-transform: uppercase; }
+.retro[data-estilo="noite"] .retro-valor b { font-size: clamp(6.5rem, 40vw, 12rem); line-height: .95; }
+.retro[data-estilo="noite"] .retro-cartao .retro-valor.ano b { justify-self: start; padding: 0 10px; color: var(--r-fundo); -webkit-text-stroke: 2px var(--r-tinta);
+  background: repeating-linear-gradient(90deg, var(--r-tinta) 0 3px, transparent 3px 13px); }
+.retro[data-estilo="noite"] .retro-capas .capa { --capa: #f5f5f5; --capa-tinta: #111111; box-shadow: inset 5px 0 0 var(--r-acento); }
+.retro[data-estilo="noite"] .retro-numeros div { border: 1.5px solid var(--r-vazio); }
+.retro[data-estilo="noite"] .retro-livro .pagina { fill: #f5f5f5; }

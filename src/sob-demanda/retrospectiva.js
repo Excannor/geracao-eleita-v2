@@ -400,29 +400,38 @@
   // os gêneros: uma barra só, dividida, e a legenda com a porcentagem de cada um
   const DE_GENERO = { 'Lei': 'Lei', 'Históricos': 'livros históricos', 'Poéticos e de sabedoria': 'livros poéticos e de sabedoria', 'Profetas': 'Profetas',
     'Evangelhos': 'Evangelhos', 'Atos': 'Atos', 'Cartas': 'Cartas', 'Apocalipse': 'Apocalipse' };
-  const tom = (i) => 'color-mix(in srgb, var(--r-tinta) ' + (100 - i * 11) + '%, transparent)';
+  // as cores dos gráficos: 8 por estilo e por fundo (--r-c0 a --r-c7, no .css), bem distintas entre si
+  const tom = (i) => 'var(--r-c' + (i % 8) + ')';
   const porcento = (n, total) => Math.max(1, Math.round((n / total) * 100)) + '%';
   function blocosDeGenero(generos, total) {
     return '<div class="retro-pilha entra" style="--i:3"><div class="retro-pilha-barra" aria-hidden="true">'
       + generos.map((g, i) => '<i style="flex:' + g.capitulos + '; background:' + tom(i) + '"></i>').join('') + '</div><ul class="retro-legenda">'
       + generos.map((g, i) => '<li><i aria-hidden="true" style="background:' + tom(i) + '"></i>' + CC.esc(g.nome) + '<b>' + porcento(g.capitulos, total) + '</b></li>').join('') + '</ul></div>';
   }
-  // os lugares: uma pizza (conic-gradient) com a legenda ao lado
+  // os lugares: uma pizza em SVG (fatias com um fio da cor do fundo entre elas) e a legenda ao lado
   function pizza(regioes, total) {
     let soma = 0;
-    const fatias = regioes.map((r, i) => { const de = (soma / total) * 360; soma += r.capitulos; return tom(i) + ' ' + de.toFixed(1) + 'deg ' + ((soma / total) * 360).toFixed(1) + 'deg'; });
-    return '<div class="retro-pizza entra" style="--i:3"><span aria-hidden="true" style="background: conic-gradient(' + fatias.join(', ') + ')"></span><ul class="retro-legenda">'
+    const ponto = (f) => [Math.sin(f * 2 * Math.PI).toFixed(4), (-Math.cos(f * 2 * Math.PI)).toFixed(4)].join(' ');
+    const fatias = regioes.length === 1 ? '<circle r="1" fill="' + tom(0) + '"/>' : regioes.map((r, i) => {
+      const de = soma / total;
+      soma += r.capitulos;
+      const ate = soma / total;
+      return '<path d="M0 0L' + ponto(de) + 'A1 1 0 ' + (ate - de > 0.5 ? 1 : 0) + ' 1 ' + ponto(ate) + 'Z" fill="' + tom(i) + '"/>';
+    }).join('');
+    return '<div class="retro-pizza entra" style="--i:3"><svg viewBox="-1.02 -1.02 2.04 2.04" aria-hidden="true">' + fatias + '</svg><ul class="retro-legenda">'
       + regioes.map((r, i) => '<li><i aria-hidden="true" style="background:' + tom(i) + '"></i>' + CC.esc(r.nome) + '<b>' + porcento(r.capitulos, total) + '</b></li>').join('') + '</ul></div>';
   }
   const listaDePessoas = (pessoas) => '<ol class="retro-pessoas entra" style="--i:3">'
     + pessoas.map((p) => '<li><span>' + CC.esc(p.nome) + '</span><i style="--f:' + (p.capitulos / pessoas[0].capitulos).toFixed(3) + '" aria-hidden="true"></i><b>' + numero(p.capitulos) + '<span class="so-leitor"> ' + plural(p.capitulos, 'capítulo', 'capítulos') + '</span></b></li>').join('') + '</ol>';
-  // as capas: um retângulo com a cor do gênero, o nome do livro e os capítulos lidos
+  // as capas: um retângulo com a cor do gênero e a sigla do livro; embaixo, a lista com o nome
+  // inteiro e os capítulos (o nome inteiro não cabe numa capa estreita: "Deuteronômio")
   function capas(livros) {
     const ordem = (CC.LIVROS || []).map(([l]) => l);
     const sigla = (l) => ((CC.LIVROS || []).find(([x]) => x === l) || [l, 0, l])[2];
     const genero = (l) => CC.RETRO_DADOS.GENEROS.findIndex(([, de, ate]) => ordem.indexOf(l) >= ordem.indexOf(de) && ordem.indexOf(l) <= ordem.indexOf(ate));
-    return '<ol class="retro-capas entra" style="--i:3">' + livros.map((x, i) => '<li class="g-' + genero(x.livro) + '"><span class="capa" aria-hidden="true"><small>' + (i + 1) + '</small><b>' + CC.esc(sigla(x.livro)) + '</b></span>'
-      + '<span class="cap"><b>' + CC.esc(x.livro) + '</b> ' + CC.plural(x.capitulos, 'capítulo', 'capítulos') + '</span></li>').join('') + '</ol>';
+    return '<div class="retro-capas entra" style="--i:3"><div class="fila" aria-hidden="true">'
+      + livros.map((x, i) => '<span class="capa g-' + genero(x.livro) + '"><small>' + (i + 1) + '</small><b>' + CC.esc(sigla(x.livro)) + '</b></span>').join('') + '</div>'
+      + '<ol>' + livros.map((x) => '<li><b>' + CC.esc(x.livro) + '</b><span>' + CC.plural(x.capitulos, 'capítulo', 'capítulos') + '</span></li>').join('') + '</ol></div>';
   }
   const juntar = (l) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : l[0] || '');
 
@@ -531,10 +540,31 @@
     return c;
   }
 
+  // O enfeite de cada cartão, desenhado aqui (nada baixado): as linhas finas e curvas do Papel antigo
+  // e o rabisco à mão da Noite. Cada estilo mostra só o seu (retrospectiva.css).
+  const ENFEITE = '<svg class="retro-enfeite" viewBox="0 0 390 844" preserveAspectRatio="none" aria-hidden="true">'
+    + '<g class="ondas"><path d="M-10 128C80 96 150 160 240 126S360 92 400 118"/><path d="M-10 142C90 112 160 176 250 140S370 106 400 134"/>'
+    + '<path d="M-10 760C70 730 160 790 250 754S360 724 400 748"/></g>'
+    + '<g class="rabisco"><path d="M300 92c22-14 52-8 56 12s-22 34-46 30-34-20-22-34c14-16 46-18 62-6"/><path d="M24 790c40 8 90-10 130-2s70 14 100 4"/>'
+    + '<path d="M338 742l4 12 12 2-10 7 3 12-9-8-10 6 4-11-9-8 12-1z"/></g></svg>';
+  // Os estilos: "Sálvia" (o do app, o primeiro), "Papel antigo" (bege e café, papel com grão, linhas
+  // curvas, o ano listrado) e "Noite" (preto de papel amassado, letra condensada, etiquetas brancas, o
+  // ano em contorno). A escolha e o "mostrar meu @" ficam neste aparelho (localStorage).
+  const ESTILOS = [['salvia', 'Sálvia'], ['papel', 'Papel antigo'], ['noite', 'Noite']];
+  const guardado = (chave) => { try { return localStorage.getItem(chave); } catch (e) { return null; } };
+  const guardar = (chave, valor) => { try { localStorage.setItem(chave, valor); } catch (e) { /* sem armazenamento: vale só agora */ } };
+  const estiloGuardado = () => { const v = guardado('cc.retro.estilo'); return ESTILOS.some(([id]) => id === v) ? v : 'salvia'; };
+  // o @ é o usuário da conta; sem conta, não há @ e a opção nem aparece
+  const meuArroba = () => (CC.quem && CC.quem.usuario ? String(CC.quem.usuario) : '');
+  const mostrarArroba = () => !!meuArroba() && guardado('cc.retro.arroba') !== '0';
+  const ajustes = () => '<div class="retro-ajustes entra" style="--i:5"><div role="group" aria-label="Estilo">'
+    + ESTILOS.map(([id, nome]) => '<button type="button" data-retro-estilo="' + id + '" aria-pressed="false">' + nome + '</button>').join('') + '</div>'
+    + (meuArroba() ? '<label><input type="checkbox" data-retro-arroba> Mostrar meu @</label>' : '') + '</div>';
+
   function cartaoHtml(k, i, total) {
     const idTitulo = 'retro-t-' + i;
     const numeros = (ls, dado) => '<div class="retro-numeros entra" style="--i:2">' + ls.map(([v, r, d]) => '<div ' + dado + d + '><b>' + v + '</b><span>' + CC.esc(r) + '</span></div>').join('') + '</div>';
-    let corpo = '<p class="retro-rotulo entra" style="--i:0">' + CC.esc(k.rotulo) + (k.titulo ? '<span>' + CC.esc(k.titulo) + '</span>' : '') + '</p>';
+    let corpo = ENFEITE + '<p class="retro-rotulo entra" style="--i:0"><span class="retro-etiqueta">' + CC.esc(k.rotulo) + '</span>' + (k.titulo ? '<span class="titulo">' + CC.esc(k.titulo) + '</span>' : '') + '</p>';
     if (k.pergunta) {
       corpo += '<h2 class="retro-pergunta entra" style="--i:1" id="' + idTitulo + '">' + CC.esc(k.pergunta) + '</h2>';
     } else if (k.valor) {
@@ -548,6 +578,7 @@
     if (k.desenho) corpo += k.desenho;
     corpo += k.frases.map((t, j) => '<p class="retro-frase entra" style="--i:' + (4 + j) + '">' + CC.esc(t) + '</p>').join('');
     if (k.id === 'celula' && k.numeros) corpo += '<button class="retro-botao entra" style="--i:6" data-story-celula="' + CC.esc(k.celula.id) + '">' + CC.ico('compartilhar') + 'Imagem para o story</button>';
+    if (k.id === 'abertura') corpo += ajustes();
     if (k.id === 'resumo') {
       corpo += '<div class="retro-acoes entra" style="--i:5"><button class="retro-botao" data-story-meu>' + CC.ico('compartilhar') + 'Imagem para o story</button>'
         + '<button class="retro-botao contorno" data-retro-de-novo>Ver de novo</button></div>';
@@ -571,6 +602,7 @@
     const continua = !!raiz.querySelector('[data-retro]') && lembrar.chave === chave;
     let pos = continua ? Math.min(lembrar.pos, lista.length - 1) : 0;
     raiz.innerHTML = '<div class="retro" data-retro data-meu-ano="' + ano + '" role="region" aria-label="Seu ano na Palavra ' + ano + '">'
+      + '<p class="retro-arroba" data-retro-mostra-arroba>@' + CC.esc(meuArroba()) + '</p>'
       + '<div class="retro-progresso" data-progresso aria-hidden="true">' + lista.map(() => '<i></i>').join('') + '</div>'
       + '<button class="retro-fechar" data-fechar aria-label="Fechar">' + CC.ico('fechar') + '</button>'
       + '<button class="retro-toque anterior" data-anterior aria-label="Cartão anterior"></button>'
@@ -581,11 +613,22 @@
     const secoes = [...el.querySelectorAll('.retro-cartao')];
     const marcas = [...el.querySelectorAll('[data-progresso] i')];
     const aviso = el.querySelector('[data-retro-aviso]');
+    const aplicarAjustes = () => {
+      const estilo = estiloGuardado();
+      el.dataset.estilo = estilo;
+      el.querySelectorAll('[data-retro-estilo]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.retroEstilo === estilo)));
+      const com = mostrarArroba();
+      el.querySelector('[data-retro-mostra-arroba]').hidden = !com;
+      el.querySelectorAll('[data-retro-arroba]').forEach((x) => { x.checked = com; });
+    };
+    el.querySelectorAll('[data-retro-estilo]').forEach((b) => { b.onclick = () => { guardar('cc.retro.estilo', b.dataset.retroEstilo); aplicarAjustes(); }; });
+    el.querySelectorAll('[data-retro-arroba]').forEach((x) => { x.onchange = () => { guardar('cc.retro.arroba', x.checked ? '1' : '0'); aplicarAjustes(); }; });
+    aplicarAjustes();
     const mostrar = (n, focar) => {
       pos = Math.max(0, Math.min(lista.length - 1, n));
       lembrar = { chave, pos };
       secoes.forEach((s, i) => { s.hidden = i !== pos; s.classList.toggle('ativo', i === pos); });
-      marcas.forEach((b, i) => b.classList.toggle('feito', i <= pos));
+      marcas.forEach((b, i) => { b.classList.toggle('feito', i <= pos); b.classList.toggle('atual', i === pos); });
       el.dataset.fundo = lista[pos].fundo;
       el.dataset.pos = pos;
       el.querySelector('[data-anterior]').disabled = pos === 0;
@@ -618,5 +661,5 @@
   }
 
   CC.retrospectivaTela = tela;
-  CC.retrospectiva = { anoDaRetrospectiva, meuAno, linhasMinhas, linhasDaCelula, numerosDoStory, dadosMeus, dadosDaCelula, cartoes, desenharAno };
+  CC.retrospectiva = { ESTILOS, anoDaRetrospectiva, meuAno, linhasMinhas, linhasDaCelula, numerosDoStory, dadosMeus, dadosDaCelula, cartoes, desenharAno };
 })(window.CC);

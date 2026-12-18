@@ -246,3 +246,60 @@ ficam escondidas dele.
 - `ferramentas/teste-retrospectiva.mjs` (46 por tema): os 15 cartões da Ana e os 19 do ano cheio;
   no ano cheio, a barra dos gêneros, a pizza, 5 personagens, 5 capas, o autor pela tradição e a
   pergunta; o contraste também da pergunta, das legendas, das pessoas e das capas.
+
+## Fase 5 · Dois estilos à escolha da pessoa
+
+Os estilos seguem as duas referências que o dono mandou só como ideia. Nada foi copiado: as cores,
+as letras e os desenhos são do GE. O estilo da fase 2 continua como o primeiro e o padrão, então a
+pessoa escolhe entre três:
+- **Sálvia**: o de antes, nas cores do app;
+- **Papel antigo**: café `#2f2119`, areia `#e3d2b6`, caramelo `#c58b54`, creme `#f4ebdd` e
+  terracota `#96391a` (na sequência). Tem papel com grão, linhas finas e curvas no alto e no pé de cada
+  cartão e o ano listrado em contorno caramelo. As letras são Manrope nos números e títulos e
+  Literata nas frases;
+- **Noite**: preto `#111111` com textura de papel amassado. O rótulo vai numa etiqueta branca
+  levemente torta, os números e a pergunta em Oswald caixa alta, com rabiscos à mão (um laço, uma linha
+  e uma estrela). O ano vai em contorno branco sobre listras, e o destaque é sálvia (e a cor da chama só
+  na sequência). As letras são Oswald e Manrope.
+
+**Feito no aparelho.** As texturas são SVG com `feTurbulence` (grão; e `feDiffuseLighting` no papel
+amassado) dentro do próprio CSS. As linhas e os rabiscos são um SVG pequeno em cada cartão, e as
+listras do ano são `repeating-linear-gradient`. Nada é baixado, e as letras são as que o app já leva.
+
+**A escolha** fica no primeiro cartão, em três botões ("Sálvia", "Papel antigo", "Noite"), e vale na
+hora. Embaixo vem "Mostrar meu @". Os dois ficam guardados neste aparelho (`cc.retro.estilo` e
+`cc.retro.arroba` no localStorage, com o padrão quando não há armazenamento).
+
+**O @** é o usuário da conta, pequeno, no alto e no centro. A opção vem ligada para quem tem conta.
+Sem conta não há @, e a opção nem aparece.
+
+**Pontinhos de página.** A barra do alto virou pontinhos na base, nos três estilos; o atual vira um
+traço.
+
+**Gráficos.** Cada estilo tem 8 cores bem distintas para os gráficos (`--r-c0` a `--r-c7`). A
+Sálvia no tema escuro tem as suas para o fundo pálido escuro. A pizza agora é SVG, com um fio da cor do
+fundo entre as fatias; antes eram tons quase iguais da mesma tinta. As capas seguem as cores do
+estilo.
+
+**"Deuteronômio".** As capas mostram só a sigla do livro. O nome inteiro e os capítulos saíram para
+uma lista numerada embaixo ("1. Gênesis 50 capítulos"), que não quebra palavra.
+
+**Contraste** (texto normal / legenda), conferido na tela em todos os cartões de cada estilo:
+
+| Fundo | Papel antigo | Noite |
+| --- | --- | --- |
+| grafite | 13,1 / 9,3 | 17,3 / 9,5 |
+| sálvia | 10,5 / 6,1 | 17,3 / 9,5 |
+| oliva | 5,6 / 4,7 | 16,1 / 10,1 |
+| pálido | 13,1 / 6,5 | 15,5 / 9,0 |
+| chama | 6,7 / 5,5 | 17,3 / 9,5 |
+
+**Testes.** `ferramentas/teste-retrospectiva.mjs` (54 por tema):
+- cada estilo escolhido e marcado, com contraste de 4,5 ou mais em todo texto de todo cartão
+  (agora também os botões do estilo, o @ e a lista dos livros);
+- o estilo guardado e de volta depois de um redesenho;
+- o @ ligado de saída, desligado e guardado; sem conta, nem a opção nem o @;
+- nos estilos novos, a textura e o enfeite presentes e nenhum cartão maior que a tela;
+- a pizza em fatias SVG.
+
+As capturas dos 19 cartões nos três estilos e nos dois temas estão em `retro-capturas/fase5`.
