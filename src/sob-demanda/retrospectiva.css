@@ -11,6 +11,8 @@
   background: var(--r-fundo); color: var(--r-tinta); font-family: var(--fonte-ui);
   transition: background-color .35s ease;
 }
+/* o cartão grafite repete as fichas do .retro: um cartão escondido não pode herdar as do cartão que está na tela */
+.retro .fundo-grafite { --r-fundo: #1b1c1a; --r-tinta: #eef0ea; --r-fraca: #b4b9ac; --r-acento: #c9d98f; --r-vazio: rgba(238, 240, 234, .13); --r-botao: #c8da8c; --r-botao-tinta: #151615; }
 .retro[data-fundo="salvia"], .fundo-salvia { --r-fundo: #c8da8c; --r-tinta: #151615; --r-fraca: #3d4a17; --r-acento: #151615; --r-vazio: rgba(21, 22, 21, .13); --r-botao: #151615; --r-botao-tinta: #ffffff; }
 .retro[data-fundo="oliva"], .fundo-oliva { --r-fundo: #3f4c18; --r-tinta: #f2f5e6; --r-fraca: #cfd9ad; --r-acento: #c8da8c; --r-vazio: rgba(242, 245, 230, .16); --r-botao: #c8da8c; --r-botao-tinta: #151615; }
 .retro[data-fundo="palido"], .fundo-palido { --r-fundo: #dfe8c1; --r-tinta: #151615; --r-fraca: #4f5a36; --r-acento: #5a6b2a; --r-vazio: rgba(21, 22, 21, .1); --r-botao: #151615; --r-botao-tinta: #ffffff; }

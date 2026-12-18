@@ -370,6 +370,45 @@ try {
         && await av('document.documentElement.scrollWidth <= 390 && [...document.querySelectorAll(".retro-cartao")].every((s) => { s.hidden = false; const ok = s.scrollHeight <= s.clientHeight + 1; s.hidden = !s.classList.contains("ativo"); return ok; })'),
       'estilo ' + estilo + ': a textura e o enfeite feitos no aparelho, e nenhum cartão passa da tela');
     }
+    // fase 6: o carrossel, uma imagem por cartão, no estilo escolhido, em story e em post
+    for (const estilo of ['salvia', 'papel', 'noite']) {
+      await av('localStorage.setItem("cc.retro.estilo", "' + estilo + '"); CC.redesenhar(); 1');
+      await esperar('document.querySelector("[data-retro]") && document.querySelector("[data-retro]").dataset.estilo === "' + estilo + '"', 6000);
+      for (const formato of ['story', 'post']) {
+        const r = await av(`(async () => {
+          const el = document.querySelector('[data-retro]');
+          const m = CC.retrospectiva.meuAno(2026);
+          const cels = (CC.minhasCelulas ? CC.minhasCelulas() : []).filter((c) => c.anoDaCelula && c.anoDaCelula.ano === 2026);
+          const lista = CC.retrospectiva.cartoes(m, cels, 2026, ', até hoje');
+          const imgs = await CC.retrospectiva.exportar.imagens({ el, lista, m, formato: '${formato}' });
+          window.__imgs = imgs;
+          // a faixa de 250px de cima e de baixo do story: só o fundo (na Sálvia, que não tem textura)
+          const limpa = (t) => { const x = t.getContext('2d'); const f = x.getImageData(5, 5, 1, 1).data; for (const y0 of [0, 1670]) { const d = x.getImageData(0, y0, 1080, 250).data; for (let i = 0; i < d.length; i += 4) if (d[i] !== f[0] || d[i + 1] !== f[1] || d[i + 2] !== f[2]) return false; } return true; };
+          return { n: imgs.length, ids: imgs.map((x) => x.id).join(), dims: [...new Set(imgs.map((x) => x.tela.width + 'x' + x.tela.height))].join(), menor: Math.min(...imgs.map((x) => x.escala)),
+            limpas: '${formato}' === 'story' && '${estilo}' === 'salvia' ? imgs.every((x) => limpa(x.tela)) : true };
+        })()`);
+        ok(r && r.n === 19 && r.ids === idsRico.split(',').join() && r.dims === (formato === 'story' ? '1080x1920' : '1080x1350') && r.menor > 0.55 && r.limpas,
+          'carrossel ' + estilo + ' ' + formato + ': 19 imagens na ordem dos cartões, ' + r.dims + ', nada encolhido demais (' + (r && r.menor.toFixed(2)) + ')' + (estilo === 'salvia' && formato === 'story' ? ', e as faixas de 250px livres' : ''));
+        if (CAPTURAS && (tema === 'claro' || (estilo === 'salvia' && formato === 'story'))) {
+          mkdirSync(join(CAPTURAS, 'CARROSSEL'), { recursive: true });
+          for (let i = 0; i < 19; i++) {
+            const b64 = await av('window.__imgs[' + i + '].tela.toDataURL("image/png").split(",")[1]');
+            writeFileSync(join(CAPTURAS, 'CARROSSEL', estilo + '-' + formato + '-' + tema + '-' + String(i + 1).padStart(2, '0') + '-' + await av('window.__imgs[' + i + '].id') + '.png'), Buffer.from(b64, 'base64'));
+          }
+        }
+      }
+    }
+    // "Compartilhar tudo": a folha do sistema com todos os arquivos, onde ela aceita
+    await av('window.__nav = { s: navigator.share, c: navigator.canShare }; navigator.canShare = () => true; navigator.share = async (d) => { window.__arquivos = d.files.map((f) => f.name); }; 1');
+    await av('[...document.querySelectorAll("[data-retro-formato=story]")].forEach((b) => b.click()); document.querySelector("[data-retro-tudo]").click(); 1');
+    ok(await esperar('window.__arquivos && window.__arquivos.length === 19', 30000) && await av('window.__arquivos[0]') === 'geracao-eleita-2026-01-abertura.png',
+      '"Compartilhar tudo" manda as 19 imagens de uma vez para a folha do sistema (' + await av('(window.__arquivos || []).slice(0, 2).join(", ")') + ')');
+    // sem a folha com arquivos: baixa uma por uma, e no formato post
+    await av('navigator.canShare = undefined; window.__baixados = []; HTMLAnchorElement.prototype.__click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) window.__baixados.push(this.download); else this.__click(); }; 1');
+    await av('document.querySelector("[data-retro-formato=post]").click(); document.querySelector("[data-retro-tudo]").click(); 1');
+    ok(await esperar('window.__baixados.length === 19', 40000) && await av('window.__baixados.every((n) => n.endsWith("-post.png"))') && await av('localStorage.getItem("cc.retro.formato")') === 'post',
+      'sem a folha do sistema, as 19 imagens (post 4:5) são baixadas uma a uma, e o formato fica guardado');
+    await av('HTMLAnchorElement.prototype.click = HTMLAnchorElement.prototype.__click; navigator.share = window.__nav.s; navigator.canShare = window.__nav.c; localStorage.setItem("cc.retro.formato", "story"); document.getElementById("aviso-flutuante")?.remove(); 1');
     await av('localStorage.setItem("cc.retro.estilo", "salvia"); 1');
     // sem conta (sem @), a opção nem aparece e nada vai no alto
     await av('CC.__quem = CC.quem; CC.quem = null; CC.redesenhar(); 1');

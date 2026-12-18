@@ -542,15 +542,17 @@
 
   // O enfeite de cada cartão, desenhado aqui (nada baixado): as linhas finas e curvas do Papel antigo
   // e o rabisco à mão da Noite. Cada estilo mostra só o seu (retrospectiva.css).
+  const ENFEITES = {
+    ondas: ['M-10 128C80 96 150 160 240 126S360 92 400 118', 'M-10 142C90 112 160 176 250 140S370 106 400 134', 'M-10 760C70 730 160 790 250 754S360 724 400 748'],
+    rabisco: ['M300 92c22-14 52-8 56 12s-22 34-46 30-34-20-22-34c14-16 46-18 62-6', 'M24 790c40 8 90-10 130-2s70 14 100 4', 'M338 742l4 12 12 2-10 7 3 12-9-8-10 6 4-11-9-8 12-1z'],
+  };
   const ENFEITE = '<svg class="retro-enfeite" viewBox="0 0 390 844" preserveAspectRatio="none" aria-hidden="true">'
-    + '<g class="ondas"><path d="M-10 128C80 96 150 160 240 126S360 92 400 118"/><path d="M-10 142C90 112 160 176 250 140S370 106 400 134"/>'
-    + '<path d="M-10 760C70 730 160 790 250 754S360 724 400 748"/></g>'
-    + '<g class="rabisco"><path d="M300 92c22-14 52-8 56 12s-22 34-46 30-34-20-22-34c14-16 46-18 62-6"/><path d="M24 790c40 8 90-10 130-2s70 14 100 4"/>'
-    + '<path d="M338 742l4 12 12 2-10 7 3 12-9-8-10 6 4-11-9-8 12-1z"/></g></svg>';
+    + Object.entries(ENFEITES).map(([g, ds]) => '<g class="' + g + '">' + ds.map((d) => '<path d="' + d + '"/>').join('') + '</g>').join('') + '</svg>';
   // Os estilos: "Sálvia" (o do app, o primeiro), "Papel antigo" (bege e café, papel com grão, linhas
   // curvas, o ano listrado) e "Noite" (preto de papel amassado, letra condensada, etiquetas brancas, o
   // ano em contorno). A escolha e o "mostrar meu @" ficam neste aparelho (localStorage).
   const ESTILOS = [['salvia', 'Sálvia'], ['papel', 'Papel antigo'], ['noite', 'Noite']];
+  const FORMATOS = [['story', 'Story 9:16'], ['post', 'Post 4:5']];
   const guardado = (chave) => { try { return localStorage.getItem(chave); } catch (e) { return null; } };
   const guardar = (chave, valor) => { try { localStorage.setItem(chave, valor); } catch (e) { /* sem armazenamento: vale só agora */ } };
   const estiloGuardado = () => { const v = guardado('cc.retro.estilo'); return ESTILOS.some(([id]) => id === v) ? v : 'salvia'; };
@@ -580,7 +582,11 @@
     if (k.id === 'celula' && k.numeros) corpo += '<button class="retro-botao entra" style="--i:6" data-story-celula="' + CC.esc(k.celula.id) + '">' + CC.ico('compartilhar') + 'Imagem para o story</button>';
     if (k.id === 'abertura') corpo += ajustes();
     if (k.id === 'resumo') {
-      corpo += '<div class="retro-acoes entra" style="--i:5"><button class="retro-botao" data-story-meu>' + CC.ico('compartilhar') + 'Imagem para o story</button>'
+      // fase 6: o carrossel inteiro (uma imagem por cartão, no estilo escolhido), em story ou post
+      corpo += '<div class="retro-ajustes entra" style="--i:4"><div role="group" aria-label="Formato das imagens">'
+        + FORMATOS.map(([id, nome]) => '<button type="button" data-retro-formato="' + id + '" aria-pressed="false">' + nome + '</button>').join('') + '</div></div>'
+        + '<div class="retro-acoes entra" style="--i:5"><button class="retro-botao" data-retro-tudo>' + CC.ico('compartilhar') + 'Compartilhar tudo</button>'
+        + '<button class="retro-botao contorno" data-story-meu>Só o resumo</button>'
         + '<button class="retro-botao contorno" data-retro-de-novo>Ver de novo</button></div>';
     }
     const dado = k.id === 'celula' ? ' data-ano-celula="' + CC.esc(k.celula.id) + '"' : k.id === 'abertura' && !k.frases.length ? ' data-ano-vazio' : '';
@@ -649,6 +655,15 @@
       else if (ev.key === 'Escape') el.querySelector('[data-fechar]').click();
     };
     document.addEventListener('keydown', teclas);
+    const formatoGuardado = () => (guardado('cc.retro.formato') === 'post' ? 'post' : 'story');
+    const marcarFormato = () => el.querySelectorAll('[data-retro-formato]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.retroFormato === formatoGuardado())));
+    el.querySelectorAll('[data-retro-formato]').forEach((b) => { b.onclick = () => { guardar('cc.retro.formato', b.dataset.retroFormato); marcarFormato(); }; });
+    marcarFormato();
+    const tudo = el.querySelector('[data-retro-tudo]');
+    if (tudo) {
+      tudo.onclick = () => CC.ocupado(tudo, () => CC.retrospectiva.exportar.compartilharTudo({ el, lista, m, ano, formato: formatoGuardado() })
+        .catch(() => { CC.avisar('Não consegui gerar as imagens agora.'); return 'falhou'; }));
+    }
     const deNovo = el.querySelector('[data-retro-de-novo]');
     if (deNovo) deNovo.onclick = () => mostrar(0, true);
     const meu = el.querySelector('[data-story-meu]');
@@ -661,5 +676,5 @@
   }
 
   CC.retrospectivaTela = tela;
-  CC.retrospectiva = { ESTILOS, anoDaRetrospectiva, meuAno, linhasMinhas, linhasDaCelula, numerosDoStory, dadosMeus, dadosDaCelula, cartoes, desenharAno };
+  CC.retrospectiva = { ESTILOS, ENFEITES, MESES, DIAS_CURTOS, NOME_RARIDADE, estiloGuardado, mostrarArroba, meuArroba, guardado, guardar, anoDaRetrospectiva, meuAno, linhasMinhas, linhasDaCelula, numerosDoStory, dadosMeus, dadosDaCelula, cartoes, desenharAno };
 })(window.CC);

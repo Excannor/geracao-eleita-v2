@@ -303,3 +303,51 @@ uma lista numerada embaixo ("1. Gênesis 50 capítulos"), que não quebra palavr
 - a pizza em fatias SVG.
 
 As capturas dos 19 cartões nos três estilos e nos dois temas estão em `retro-capturas/fase5`.
+
+## Fase 6 · Exportar o carrossel
+
+**O que faz.** O cartão de resumo tem agora:
+- a escolha do formato, "Story 9:16" (1080x1920) ou "Post 4:5" (1080x1350), guardada neste aparelho
+  (`cc.retro.formato`);
+- **"Compartilhar tudo"**: uma imagem por cartão, na ordem da tela, no estilo escolhido e com o @ se
+  ele estiver ligado;
+- "Só o resumo" (a imagem única da fase 3) e "Ver de novo".
+
+**Como compartilha.** Onde o aparelho aceita arquivos no Web Share (`navigator.canShare({ files })`),
+a folha do sistema abre com todas as imagens de uma vez. Se ela pedir um toque novo (o tempo de gerar
+gasta o gesto), o aviso diz "Imagens prontas. Toque de novo para compartilhar.", e as imagens já
+feitas ficam guardadas até mudar o estilo, o formato ou o @. Onde não aceita, as imagens são baixadas
+uma a uma, com o aviso de que ficam nos Downloads, na ordem do carrossel. Os nomes seguem a ordem:
+`geracao-eleita-2026-01-abertura.png` (e `-post` no formato post).
+
+**Como desenha** (`src/sob-demanda/retrospectiva-exportar.js`, terceira parte da peça). Tudo num
+`<canvas>`, a partir dos dados do cartão e do ano, e não de uma "foto" da tela (desenhar HTML em
+canvas falha em parte dos aparelhos, sobretudo no iPhone):
+- as cores saem do CSS do estilo (as fichas `--r-*` de cada cartão), então a imagem bate com a tela,
+  inclusive a Sálvia no tema escuro. O cartão grafite ganhou as fichas dele no CSS, para um cartão
+  escondido não herdar as do cartão que está na tela;
+- as letras são as de cada estilo (Manrope; Literata nas frases do Papel antigo; Oswald na Noite);
+- cada desenho tem a sua versão em canvas: o mapa do ano, as barras, o plano em 36 blocos, o livro
+  aberto, a chama (o fogo do app), as lombadas, os selos, o leque de cartas, a referência marcada, os
+  gêneros, a pizza, as pessoas, as capas e a inicial do autor;
+- as texturas são geradas aqui, sempre iguais: o grão do Papel antigo (ruído com semente fixa) e as
+  dobras da Noite (manchas claras e escuras, também com semente). As linhas curvas e os rabiscos são
+  os mesmos caminhos da tela, esticados (no post, só os do alto, para não cair na marca);
+- os blocos são medidos antes. O conjunto fica centrado e, se não couber, encolhe por inteiro
+  (no ano cheio, no máximo para 0,70 no post e 0,85 no story);
+- o @ fica no alto, a marca do GE e os pontinhos de página na base. No story, tudo fica fora das
+  faixas de 250px do Instagram.
+
+**O que muda em relação à tela.** A abertura não leva "Contado no seu aparelho. Só você vê." nem
+"Toque para seguir", nem os botões; o rótulo vira "Meu ano na Palavra". O resumo não leva os botões. A
+célula com menos de 3 pessoas fica fora, porque não tem números para mostrar. O resto é igual ao
+cartão.
+
+**Testes.** `ferramentas/teste-retrospectiva.mjs` (62 por tema):
+- nos três estilos e nos dois formatos, 19 imagens do ano cheio, na ordem dos cartões, com a medida
+  certa e nada encolhido demais;
+- na Sálvia em story, as faixas de 250px de cima e de baixo só com o fundo;
+- "Compartilhar tudo" com a folha do sistema recebe as 19 imagens, com o nome certo;
+- sem a folha, as 19 imagens em post são baixadas uma a uma, e o formato fica guardado.
+
+As imagens geradas estão em `retro-capturas/fase6/CARROSSEL`.
