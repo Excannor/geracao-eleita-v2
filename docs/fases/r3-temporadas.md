@@ -226,6 +226,9 @@ guardar dado novo).
 
 ## R3.4 · Retrospectiva de dezembro
 
+A segunda versão (mais números, cartões em tela cheia e a nova imagem para story) está em
+`docs/fases/retrospectiva-v2.md`.
+
 **O que é.** A recomendação 20: no fim do ano, "Seu ano na Palavra" e "O ano da célula", cada um com
 uma imagem para story. Tela única, `#/perfil/retrospectiva` (peça nova `retrospectiva.js` e `.css`;
 a casca fica em `07-perfil.js`).

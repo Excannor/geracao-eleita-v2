@@ -4,7 +4,8 @@
 // - a célula Videira (o líder e 3 membros) recebe o ano da célula só com números somados (65 dias
 //   do plano, 6 temporadas), sem nome de ninguém;
 // - a Ana abre "Seu ano na Palavra": os números dela (40 dias do plano, Gênesis, Êxodo e Mateus terminados,
-//   4 temporadas), contados no aparelho, e não os dos outros; a imagem para story sai do aparelho;
+//   4 temporadas, os minutos estimados, o primeiro dia, 10% do plano, o livro mais lido), contados no
+//   aparelho, e não os dos outros; a imagem para story sai do aparelho;
 // - a mesma tela traz "O ano da célula", com os números somados e a imagem para story;
 // - a célula de 2 pessoas não mostra números, só o aviso;
 // - o Juntos tem a entrada do ano da célula; a Trilha, em dezembro, a entrada "Seu ano na Palavra".
@@ -209,6 +210,10 @@ try {
     const meu = (await texto('[data-meu-ano]')).replace(/ /g, ' ');
     ok(/40dias do plano lidos/.test(meu) && /1dia com a Palavra/.test(meu) && /3livros terminados/.test(meu) && /4temporadas concluídas/.test(meu) && /Livros terminados: Gênesis, Êxodo, Mateus\./.test(meu) && semExagero(meu),
       'o ano da Ana: só os números dela (40 dias do plano, 1 dia com a Palavra, 4 temporadas; Gênesis, Êxodo e Mateus, na ordem da Bíblia) (' + meu.slice(0, 200) + ')');
+    // fase 1 da retrospectiva v2 (docs/fases/retrospectiva-v2.md): mais números, do estado do aparelho
+    ok(/\d+minutos de leitura, estimados/.test(meu) && /O primeiro dia com a Palavra em 2026 foi \d+º? de dezembro\./.test(meu) && /Neste ano você percorreu 10% do plano\./.test(meu)
+      && /O livro que você mais leu foi [^,]+, com \d+ capítulos\./.test(meu) && !/maior sequência/.test(meu) && !/dia da semana/.test(meu) && !/versículo|anotaç/.test(meu),
+    'o ano da Ana traz os minutos, o primeiro dia, o trecho do plano e o livro mais lido; sem sequência de 1 dia, sem dia da semana com 1 data e sem o que ela não tem (' + (await texto('[data-frases-ano]')) + ')');
     ok(/Só você vê esta parte/.test(await texto('.folha-perfil')), 'a tela diz que só a pessoa vê o ano dela');
     const cel = (await texto('[data-ano-celula]')).replace(/ /g, ' ');
     ok(/O ano da célula/.test(cel) && /Célula Videira/.test(cel) && /65dias do plano lidos, somando todos/.test(cel) && /6temporadas concluídas/.test(cel) && /4 pessoas contam hoje/.test(cel)
@@ -232,8 +237,10 @@ try {
     ok(await esperar(q('.folha-topo [data-entrada-retrospectiva="2026"]'), 8000), 'em dezembro, a Trilha tem a entrada "Seu ano na Palavra 2026", logo abaixo da temporada');
     ok(/Seu ano na Palavra 2026/.test(await texto('[data-entrada-retrospectiva]')) && /Só você vê\./.test(await texto('[data-entrada-retrospectiva]')), 'a entrada diz que só a pessoa vê');
     await capturar('r3.4-trilha-entrada-' + tema, true);
-    await av('CC.hojeIso = CC.__hoje; CC.redesenhar(); 1');
+    // fora da época (15 de novembro): o relógio de verdade pode estar em dezembro, então o teste fixa a data
+    await av('CC.hojeIso = () => "2026-11-15"; CC.redesenhar(); 1');
     ok(await esperar('!' + q('[data-entrada-retrospectiva]'), 8000), 'fora de dezembro, a entrada some');
+    await av('CC.hojeIso = CC.__hoje; CC.redesenhar(); 1');
 
     // ---------- a célula de 2 pessoas ----------
     await entrar(eliC);

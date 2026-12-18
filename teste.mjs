@@ -2051,6 +2051,57 @@ const historia = (raridades, fonte = 'bau') => ({ eventos: Object.fromEntries(ra
   checar(m.diasComAPalavra === 11 && m.diasDoPlano === 20 && m.semanas === 2 && m.mes === 2 && m.diasNoMes === 10 && m.livros.join() === 'Gênesis' && m.temporadas.map((t) => t.numero).join() === '1,2',
     'retrospectiva: o ano da pessoa (11 dias com a Palavra, 20 dias do plano, 2 semanas completas, março, Gênesis, temporadas 1 e 2)');
   checar(R.anoDaRetrospectiva('2027-01-05') === 2026 && R.anoDaRetrospectiva('2026-11-15') === 0, 'retrospectiva: o app tem a mesma época do servidor');
+  // Retrospectiva v2, fase 1 (docs/fases/retrospectiva-v2.md): mais números, todos do estado do aparelho.
+  // A estimativa de minutos é a da Trilha (03-trilha.js), lida do próprio arquivo.
+  if (!CC.minutosDoDia) {
+    const trecho = readFileSync(join(AQUI, 'src', 'app', '03-trilha.js'), 'utf8').match(/  CC\.PALAVRAS_POR_MINUTO = [\s\S]*?\n  };/)[0];
+    runInContext('(function (CC) {' + trecho + '})(window.CC);', contexto, { filename: '03-trilha.js (minutos)' });
+  }
+  const msDe = (d) => new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8)), 12).getTime();
+  const meu2 = { ...meu, origens: { 3: 'papel', 4: 'papel', 21: 'papel' },
+    cartas: { eventos: { 'bau:1': { em: msDe('2025-06-01'), carta: 'x', raridade: 'linho' }, 'bau:2': { em: msDe('2026-02-01'), carta: 'x', raridade: 'prata' }, 'bau:3': { em: msDe('2026-03-01'), carta: 'y', raridade: 'bronze' }, 'bau:4': { em: msDe('2026-03-02'), pendente: 1 } } },
+    marcas: { 'João 3:16': { cor: 1, em: msDe('2026-05-01') }, 'Salmos 23:1': { cor: 2, em: msDe('2026-04-01') }, 'Gênesis 1:1': { cor: 0, em: msDe('2026-03-01') }, 'Rute 1:16': { cor: 1, em: msDe('2025-03-01') } },
+    notas: { a: { criadaEm: msDe('2026-06-01'), versos: [] }, b: { criadaEm: msDe('2026-06-02'), apagadaEm: msDe('2026-06-03'), versos: [] }, c: { criadaEm: msDe('2025-06-01'), versos: [] } } };
+  const m2 = R.meuAno(2026, meu2, '2026-12-18');
+  const capsLivro = {};
+  for (const n of ate(20)) for (const t of D.plano[n - 1].trechos) capsLivro[t.livro] = (capsLivro[t.livro] || 0) + t.ate - t.de + 1;
+  const topo = Object.entries(capsLivro).sort((a, b) => b[1] - a[1])[0];
+  const minutos20 = ate(20).reduce((s, n) => s + CC.minutosDoDia(D.plano[n - 1]), 0);
+  checar(m2.primeiroDia === '2026-01-04' && m2.porMes[0] === 1 && m2.porMes[2] === 10 && m2.porMes.reduce((a, b) => a + b, 0) === 11 && m2.datas.length === 11 && m2.datas[0] === '2026-01-04',
+    'retrospectiva v2: o primeiro dia do ano, os dias de cada mês e as datas do mapa do ano (os dias com a Palavra de 2026)');
+  checar(m2.minutos === minutos20 && minutos20 > 0 && m2.naBiblia === 2 && m2.totalDoPlano === D.plano.length,
+    'retrospectiva v2: os minutos somam a estimativa da Trilha dos dias do plano lidos no ano (' + minutos20 + '), e os 2 dias do ano no papel ("Li na minha Bíblia")');
+  checar(m2.livroMaisLido && m2.livroMaisLido.livro === topo[0] && m2.livroMaisLido.capitulos === topo[1],
+    'retrospectiva v2: o livro mais lido, pelos capítulos dos dias do plano lidos no ano (' + topo.join(', ') + ')');
+  checar(m2.diaDaSemana === -1 && m2.maiorSequencia === 10,
+    'retrospectiva v2: dia da semana empatado não aparece; a maior sequência conta o fim de semana coberto pelo escudo (10 dias)');
+  checar(m2.cartas.copias === 2 && m2.cartas.novas === 1 && m2.cartas.melhor === 'prata' && m2.versiculos === 2 && m2.primeiroVersiculo === 'Salmos 23.1' && m2.anotacoes === 1,
+    'retrospectiva v2: cartas do ano (2, 1 nova, a melhor Prata), versículos marcados no ano (2, o primeiro Salmos 23.1, sem marca apagada) e anotações do ano (1, sem a apagada)');
+  // uma sequência que vem de dezembro do ano anterior, e o dia da semana com 7 datas e sem empate
+  const corrida = ['2025-12-25', '2025-12-26', '2025-12-27', '2025-12-28', '2025-12-29', '2025-12-30', '2025-12-31', '2026-01-01', '2026-01-02', '2026-01-03', '2026-02-02', '2026-02-03', '2026-02-04', '2026-02-05'];
+  const meu3 = { ...CC.normalizarEstado({}), lidos: corrida.map((_, i) => i + 1), marcadoEm: Object.fromEntries(corrida.map((d, i) => [i + 1, d])) };
+  const m3 = R.meuAno(2026, meu3, '2026-12-18');
+  checar(m3.maiorSequencia === 10 && R.meuAno(2026, meu3, '2026-01-02').maiorSequencia === 9 && m3.diaDaSemana === 4 && m3.diasNoDiaDaSemana === 2,
+    'retrospectiva v2: a sequência que vem de dezembro conta como a chama mostrava (10; 9 até 2 de janeiro), e o dia da semana é a quinta-feira (2 dias)');
+  // com reacender e escudos: o mesmo número que a chama mostrou no seu maior dia do ano
+  const datasR = [];
+  for (let i = 0; i < 9; i++) datasR.push(CC.somaDias('2026-04-01', i));
+  for (let i = 0; i < 6; i++) datasR.push(CC.somaDias('2026-04-14', i));
+  for (let i = 0; i < 3; i++) datasR.push(CC.somaDias('2026-05-02', i * 2));
+  const meu4 = { ...CC.normalizarEstado({}), lidos: datasR.map((_, i) => i + 1), marcadoEm: Object.fromEntries(datasR.map((d, i) => [i + 1, d])), reacesoEm: { '2026-04': '2026-04-14' } };
+  let bruto = 0;
+  for (const d of datasR) bruto = Math.max(bruto, CC.simularOfensiva(CC.datasFeitas(meu4), d, CC.reacesosDe(meu4)).atual);
+  checar(R.meuAno(2026, meu4, '2026-12-18').maiorSequencia === bruto && bruto > 9,
+    'retrospectiva v2: com reacender e escudos, a maior sequência é o maior número que a chama mostrou num dia do ano (' + bruto + ')');
+  const vazio = R.meuAno(2026, CC.normalizarEstado({}), '2026-12-18');
+  checar(vazio.diasComAPalavra === 0 && vazio.maiorSequencia === 0 && vazio.minutos === 0 && !vazio.livroMaisLido && !vazio.primeiroDia && !R.frasesMinhas(vazio).length && !R.linhasMinhas(vazio).length,
+    'retrospectiva v2: sem leitura no ano, nenhum número e nenhuma frase');
+  const frases = R.frasesMinhas(m2).map(([, t]) => t).join(' | ');
+  checar(/O primeiro dia com a Palavra em 2026 foi 4 de janeiro\./.test(frases) && /percorreu 5% do plano/.test(frases) && /2 desses dias foram lidos na sua própria Bíblia/.test(frases)
+    && /Entraram 2 cartas no seu álbum, 1 delas nova\./.test(frases) && /Você marcou 2 versículos\. O primeiro foi Salmos 23\.1\./.test(frases) && /Você escreveu 1 anotação\./.test(frases) && !/dia da semana/.test(frases),
+  'retrospectiva v2: as frases do ano dizem só o que existe (' + frases.slice(0, 140) + '...)');
+  checar(!/[—–!]|jornada|incrível|transforma|poderos|mergulh|épic|faltou|perdeu|deixou de|menos que|mais que/i.test(frases + ' ' + R.frasesMinhas(m3).map(([, t]) => t).join(' ')),
+    'retrospectiva v2: as frases sem exagero, sem o que faltou e sem comparação');
   const linhas = R.linhasMinhas(m).concat(R.linhasDaCelula(ano)).map(([v, r]) => v + ' ' + r).join(' | ');
   checar(!/[—–!]|jornada|incrível|transforma|poderos|mergulh/i.test(linhas) && !/^0 /.test(linhas), 'retrospectiva: os textos dos números sem exagero e sem zeros (' + linhas.slice(0, 120) + '...)');
 }
