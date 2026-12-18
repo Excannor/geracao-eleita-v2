@@ -213,13 +213,13 @@ try {
     ok(await esperar(q('[data-retro] .retro-cartao.ativo'), 12000), 'a entrada abre a retrospectiva, em cartões de tela cheia');
     const meu = (await texto('[data-meu-ano]')).replace(/ /g, ' ');
     const ids = await av('[...document.querySelectorAll("[data-retro] .retro-cartao")].map((s) => s.dataset.cartao).join()');
-    ok(ids === 'abertura,dias,plano,capitulos,livros,temporadas,cartas,celula,resumo',
+    ok(ids === 'abertura,dias,plano,capitulos,generos,livros-do-ano,livros,temporadas,lugares,pessoas,autor,cartas,celula,encerramento,resumo',
       'os cartões da Ana são só os que têm o que mostrar: sem mês, dia da semana e sequência com 1 data, sem versículos (' + ids + ')');
     ok(/40dias do plano lidos/.test(meu) && /1dia com a Palavra/.test(meu) && /3livros terminados/.test(meu) && /4temporadas concluídas/.test(meu) && /GênesisÊxodoMateus/.test(meu) && semExagero(meu),
       'o ano da Ana: só os números dela (40 dias do plano, 1 dia com a Palavra, 4 temporadas; Gênesis, Êxodo e Mateus, na ordem da Bíblia) (' + meu.slice(0, 200) + ')');
     ok(/\d+minutos de leitura, estimados/.test(meu) && /O primeiro foi \d+º? de dezembro\./.test(meu) && /Você percorreu 10% do plano\./.test(meu)
-      && /O que você mais leu foi [^,]+, com \d+ capítulos\./.test(meu) && /Cerca de \d+ horas de leitura, pela estimativa de cada dia\./.test(meu) && !/sequência|dia da semana|versículo|anotaç/.test(meu),
-    'o ano da Ana traz os minutos, o primeiro dia, o trecho do plano e o livro mais lido, e nada que ela não tem');
+      && /Os \d com mais capítulos lidos\./.test(meu) && /Gênesis/.test(meu) && /Cerca de \d+ horas de leitura, pela estimativa de cada dia\./.test(meu) && !/sequência|dia da semana|versículo|anotaç/.test(meu),
+    'o ano da Ana traz os minutos, o primeiro dia, o trecho do plano e os livros do ano (4), e nada que ela não tem');
     ok(/Contado no seu aparelho\. Só você vê\./.test(await texto('[data-cartao="abertura"]')), 'o primeiro cartão diz que só a pessoa vê o ano dela');
     const cel = (await texto('[data-ano-celula]')).replace(/ /g, ' ');
     ok(/O ano da célula/.test(cel) && /Célula Videira/.test(cel) && /65dias do plano lidos, somando todos/.test(cel) && /6temporadas concluídas/.test(cel) && /4 pessoas contam hoje/.test(cel)
@@ -231,7 +231,7 @@ try {
       for (const type of ['mousePressed', 'mouseReleased']) await cmd('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
       await dormir(250);
     };
-    ok(await av('document.querySelectorAll("[data-progresso] i").length') === 9 && await av('document.querySelectorAll("[data-progresso] i.feito").length') === 1, 'a barra de progresso tem um traço por cartão, com o primeiro aceso');
+    ok(await av('document.querySelectorAll("[data-progresso] i").length') === 15 && await av('document.querySelectorAll("[data-progresso] i.feito").length') === 1, 'a barra de progresso tem um traço por cartão, com o primeiro aceso');
     await capturar('v2-ana-01-abertura-' + tema);
     await tocar(320);
     ok(await posicao() === 1 && await av('document.activeElement && document.activeElement.dataset.cartao') === 'dias' && await av('document.querySelectorAll("[data-progresso] i.feito").length') === 2,
@@ -257,18 +257,18 @@ try {
       for (const s of raiz.querySelectorAll('.retro-cartao')) {
         raiz.dataset.fundo = [...s.classList].find((c) => c.startsWith('fundo-')).slice(6);
         const fundo = getComputedStyle(raiz).backgroundColor;
-        for (const el of s.querySelectorAll('.retro-valor span, .retro-frase, .retro-rotulo, .retro-numeros span')) saida.push([s.dataset.cartao, razao(getComputedStyle(el).color, fundo)]);
+        for (const el of s.querySelectorAll('.retro-valor span, .retro-frase, .retro-rotulo, .retro-numeros span, .retro-pergunta, .retro-legenda li, .retro-pessoas li, .retro-capas .cap')) saida.push([s.dataset.cartao, razao(getComputedStyle(el).color, fundo)]);
       }
       raiz.style.transition = '';
       return saida.filter(([, r]) => r < 4.5).map(([c, r]) => c + ' ' + r.toFixed(2)).join('; ') || 'ok';
     })()`);
     ok(contrastes === 'ok', 'o texto de todos os cartões tem contraste de 4,5 ou mais sobre o fundo (' + contrastes + ')');
     await av('document.querySelector("[data-retro]").dataset.fundo = "salvia"; 1');
-    for (let i = 2; i < 9; i++) {
+    for (let i = 2; i < 15; i++) {
       await av(q('[data-proximo]') + '.click(); 1');
       await capturar('v2-ana-' + String(i + 1).padStart(2, '0') + '-' + await av('document.querySelector(".retro-cartao.ativo").dataset.cartao') + '-' + tema);
     }
-    ok(await posicao() === 8 && await av(q('[data-proximo]') + '.disabled'), 'o último cartão é o resumo, e dali não se avança');
+    ok(await posicao() === 14 && await av(q('[data-proximo]') + '.disabled'), 'o último cartão é o resumo, e dali não se avança');
     ok(await av('!!document.querySelector(".retro-cartao.ativo [data-story-meu]") && !!document.querySelector(".retro-cartao.ativo [data-retro-de-novo]")'), 'o resumo tem o botão da imagem para o story e o "Ver de novo"');
     ok(await av('document.documentElement.scrollWidth <= 390'), 'nada passa da largura da tela');
     // as imagens para story: geradas no aparelho
@@ -312,13 +312,17 @@ try {
       CC.redesenhar();
       return 1;
     })()`);
-    ok(await esperar('document.querySelectorAll("[data-retro] .retro-cartao").length > 9', 8000), 'o ano cheio abre');
+    ok(await esperar('document.querySelectorAll("[data-retro] .retro-cartao").length > 15', 8000), 'o ano cheio abre');
     const idsRico = await av('[...document.querySelectorAll("[data-retro] .retro-cartao")].map((s) => s.dataset.cartao).join()');
-    ok(idsRico === 'abertura,dias,mes,semana,sequencia,plano,capitulos,livros,temporadas,cartas,versiculos,celula,resumo', 'no ano cheio, um cartão para cada assunto (' + idsRico + ')');
+    ok(idsRico === 'abertura,dias,mes,semana,sequencia,plano,capitulos,generos,livros-do-ano,livros,temporadas,lugares,pessoas,autor,cartas,versiculos,celula,encerramento,resumo', 'no ano cheio, um cartão para cada assunto (' + idsRico + ')');
     ok(await av('document.querySelectorAll(".retro-mapa i.cheio").length') === 150 && await av('document.querySelectorAll(".retro-barras").length') === 2
       && await av('document.querySelectorAll(".retro-plano i").length') === 36 && await av('!!document.querySelector(".retro-livro") && !!document.querySelector(".retro-chama svg") && document.querySelectorAll(".retro-selos .arte-trofeu").length > 0 && document.querySelectorAll(".retro-leque i").length === 3'),
     'os desenhos: o mapa do ano (150 dias), as barras dos meses e da semana, o plano em 36 temporadas, o livro aberto, a chama, os selos e as cartas');
     const rico = (await texto('[data-meu-ano]')).replace(/ /g, ' ');
+    ok(/Pela tradição: /.test(rico) && /Livros de autoria incerta ficam fora desta conta\./.test(rico) && /Qual foi o livro que mais falou com você em 2026\?/.test(rico)
+      && await av('document.querySelectorAll(".retro-capas li").length') === 5 && await av('document.querySelectorAll(".retro-pessoas li").length') === 5
+      && await av('!!document.querySelector(".retro-pizza > span") && document.querySelectorAll(".retro-pilha-barra i").length >= 2'),
+    'fase 4 no ano cheio: os gêneros em barra, a pizza dos lugares, 5 personagens, 5 capas, o autor pela tradição e a pergunta do fim');
     ok(semExagero(rico) && !/faltou|perdeu|deixou de|faltam|ranking|mais que|menos que/i.test(rico) && /A versão mais alta foi Ouro\./.test(rico) && /Salmos 23\.1Foi o primeiro que você marcou no ano\./.test(rico) && /E 1 anotação escrita\./.test(rico)
       && /3 deles foram lidos na sua própria Bíblia\./.test(rico) && /Contada como a chama conta, com os escudos\./.test(rico),
     'os textos do ano cheio: calmos, sem o que faltou e sem comparação');
@@ -326,7 +330,7 @@ try {
       'nenhum cartão passa da tela de 390x844');
     await av(q('[data-retro-de-novo]') + '.click(); document.getElementById("aviso-flutuante")?.remove(); 1');
     ok(/dias de leitura numa quarta-feira/.test(rico), 'o dia da semana com mais leitura: a quarta-feira');
-    for (let i = 0; i < 13; i++) {
+    for (let i = 0; i < 19; i++) {
       await capturar('v2-cheio-' + String(i + 1).padStart(2, '0') + '-' + await av('document.querySelector(".retro-cartao.ativo").dataset.cartao') + '-' + tema);
       await av(q('[data-proximo]') + '.click(); 1');
     }

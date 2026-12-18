@@ -391,7 +391,7 @@ const NOMES_PECAS = ['qrcode', 'mapa-tela', 'painel-tela', 'atlas', 'estudo-celu
 // As peças que o service worker guarda já na instalação (DE_ANTEMAO, no sw.js): telas que saíram do
 // index.html para a folga, mas que precisam continuar abrindo sem rede mesmo nunca abertas.
 const PECAS_DE_ANTEMAO = ['praticar', 'temporadas'];
-const PARTES_PECA = { 'estudo-celula': ['estudo-regras.js', 'estudo-celula.js', 'celula-conduz.js'], 'estudo-preparo': ['estudo-marcas.js', 'estudo-preparo.js'] };
+const PARTES_PECA = { retrospectiva: ['retrospectiva-dados.js', 'retrospectiva.js'], 'estudo-celula': ['estudo-regras.js', 'estudo-celula.js', 'celula-conduz.js'], 'estudo-preparo': ['estudo-marcas.js', 'estudo-preparo.js'] };
 for (const velho of readdirSync(dist()).filter((f) => /^[a-z-]+\.[0-9a-f]{10}\.js(\.gz)?$/.test(f) && NOMES_PECAS.includes(f.split('.')[0]))) rmSync(dist(velho));
 const pecas = Object.fromEntries(NOMES_PECAS.map((nome) => {
   let codigo = (PARTES_PECA[nome] || [nome + '.js']).map((f) => enxugarJs(readFileSync(src('sob-demanda', f), 'utf8'), f)).join('\n');

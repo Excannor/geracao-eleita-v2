@@ -52,6 +52,45 @@
     return maior;
   }
 
+  // ---------- fase 4: gêneros, lugares, pessoas, livros e autor do ano ----------
+  const TOPO = 5;
+  // conta, para cada nome da tabela, quantos dos capítulos lidos caem nos trechos dele
+  function contarNaTabela(caps, tabela) {
+    const porLivro = new Map();
+    for (const [livro, c] of caps) { if (!porLivro.has(livro)) porLivro.set(livro, []); porLivro.get(livro).push(c); }
+    return tabela.map(({ nome, trechos }) => {
+      let n = 0;
+      for (const [livro, de, ate] of trechos) for (const c of porLivro.get(livro) || []) if (c >= de && c <= ate) n++;
+      return { nome, capitulos: n };
+    }).filter((x) => x.capitulos > 0);
+  }
+  // do maior para o menor; no empate, a ordem da tabela (que segue a Bíblia)
+  const ordenar = (lista) => lista.map((x, i) => ({ ...x, i })).sort((a, b) => b.capitulos - a.capitulos || a.i - b.i).map(({ i, ...x }) => x);
+  function detalhesDosCapitulos(caps, ordem) {
+    const T = CC.RETRO_DADOS;
+    const total = caps.length;
+    // gêneros: todos os capítulos têm um
+    const generos = T.GENEROS.map(([nome, de, ate]) => {
+      const a = ordem.indexOf(de);
+      const b = ordem.indexOf(ate);
+      return { nome, capitulos: caps.filter(([l]) => { const i = ordem.indexOf(l); return i >= a && i <= b; }).length };
+    }).filter((g) => g.capitulos > 0);
+    const regioes = ordenar(contarNaTabela(caps, T.REGIOES));
+    const pessoas = ordenar(contarNaTabela(caps, T.PESSOAS)).slice(0, TOPO);
+    const autores = ordenar(contarNaTabela(caps, T.AUTORES));
+    // o autor do ano só sem empate no topo
+    const autor = autores.length && (autores.length === 1 || autores[0].capitulos > autores[1].capitulos) ? autores[0] : null;
+    if (autor) {
+      const livrosDoAutor = new Set(T.AUTORES.find((a) => a.nome === autor.nome).trechos.map(([l]) => l));
+      autor.livros = ordem.filter((l) => livrosDoAutor.has(l) && caps.some(([x]) => x === l));
+    }
+    const porLivro = new Map();
+    for (const [l] of caps) porLivro.set(l, (porLivro.get(l) || 0) + 1);
+    const livrosDoAno = [...porLivro].map(([livro, capitulos]) => ({ livro, capitulos }))
+      .sort((a, b) => b.capitulos - a.capitulos || ordem.indexOf(a.livro) - ordem.indexOf(b.livro)).slice(0, TOPO);
+    return { capitulosDoAno: total, generos, regioes, capitulosComRegiao: regioes.reduce((s, r) => s + r.capitulos, 0), pessoas, autor, livrosDoAno, livrosAbertos: porLivro.size };
+  }
+
   // O ano da pessoa, só do estado dela (as mesmas datas da chama e dos dias com a Palavra).
   // hoje: para o teste; sem ele, a data deste aparelho. Só conta o que tem data guardada: a hora
   // do dia não é guardada, e nada aqui a usa.
@@ -124,7 +163,13 @@
       for (let n = t.de; n <= t.ate; n++) if (noAno.has(n)) lidosNoAno++;
       return { numero: t.numero, titulo: t.titulo, total: t.ate - t.de + 1, lidos: lidosNoAno };
     });
+    // Fase 4: os capítulos lidos no ano, um a um, e o que as tabelas da Bíblia dizem deles
+    // (retrospectiva-dados.js): gênero, região da história, autor pela tradição e pessoas.
+    const caps = [];
+    for (const n of diasDoPlano) for (const t of D.plano[n - 1].trechos || []) for (let c = t.de; c <= t.ate; c++) caps.push([t.livro, c]);
+    const extras = detalhesDosCapitulos(caps, ordem);
     return {
+      ...extras,
       porDiaDaSemana: porSemana, porTemporada,
       ano, ate, diasComAPalavra: datas.length, diasDoPlano: diasDoPlano.length, totalDoPlano: D.plano.length, capitulos, minutos, naBiblia,
       semanas: completas, livros, temporadas, mes, diasNoMes: maior, porMes, datas, primeiroDia: datas[0] || '',
@@ -352,6 +397,35 @@
   }
   const leque = (melhor) => '<div class="retro-leque entra" style="--i:3" aria-hidden="true"><i class="r-linho"></i><i class="r-prata"></i><i class="r-' + (melhor || 'bronze') + '"></i></div>';
 
+  // os gêneros: uma barra só, dividida, e a legenda com a porcentagem de cada um
+  const DE_GENERO = { 'Lei': 'Lei', 'Históricos': 'livros históricos', 'Poéticos e de sabedoria': 'livros poéticos e de sabedoria', 'Profetas': 'Profetas',
+    'Evangelhos': 'Evangelhos', 'Atos': 'Atos', 'Cartas': 'Cartas', 'Apocalipse': 'Apocalipse' };
+  const tom = (i) => 'color-mix(in srgb, var(--r-tinta) ' + (100 - i * 11) + '%, transparent)';
+  const porcento = (n, total) => Math.max(1, Math.round((n / total) * 100)) + '%';
+  function blocosDeGenero(generos, total) {
+    return '<div class="retro-pilha entra" style="--i:3"><div class="retro-pilha-barra" aria-hidden="true">'
+      + generos.map((g, i) => '<i style="flex:' + g.capitulos + '; background:' + tom(i) + '"></i>').join('') + '</div><ul class="retro-legenda">'
+      + generos.map((g, i) => '<li><i aria-hidden="true" style="background:' + tom(i) + '"></i>' + CC.esc(g.nome) + '<b>' + porcento(g.capitulos, total) + '</b></li>').join('') + '</ul></div>';
+  }
+  // os lugares: uma pizza (conic-gradient) com a legenda ao lado
+  function pizza(regioes, total) {
+    let soma = 0;
+    const fatias = regioes.map((r, i) => { const de = (soma / total) * 360; soma += r.capitulos; return tom(i) + ' ' + de.toFixed(1) + 'deg ' + ((soma / total) * 360).toFixed(1) + 'deg'; });
+    return '<div class="retro-pizza entra" style="--i:3"><span aria-hidden="true" style="background: conic-gradient(' + fatias.join(', ') + ')"></span><ul class="retro-legenda">'
+      + regioes.map((r, i) => '<li><i aria-hidden="true" style="background:' + tom(i) + '"></i>' + CC.esc(r.nome) + '<b>' + porcento(r.capitulos, total) + '</b></li>').join('') + '</ul></div>';
+  }
+  const listaDePessoas = (pessoas) => '<ol class="retro-pessoas entra" style="--i:3">'
+    + pessoas.map((p) => '<li><span>' + CC.esc(p.nome) + '</span><i style="--f:' + (p.capitulos / pessoas[0].capitulos).toFixed(3) + '" aria-hidden="true"></i><b>' + numero(p.capitulos) + '<span class="so-leitor"> ' + plural(p.capitulos, 'capítulo', 'capítulos') + '</span></b></li>').join('') + '</ol>';
+  // as capas: um retângulo com a cor do gênero, o nome do livro e os capítulos lidos
+  function capas(livros) {
+    const ordem = (CC.LIVROS || []).map(([l]) => l);
+    const sigla = (l) => ((CC.LIVROS || []).find(([x]) => x === l) || [l, 0, l])[2];
+    const genero = (l) => CC.RETRO_DADOS.GENEROS.findIndex(([, de, ate]) => ordem.indexOf(l) >= ordem.indexOf(de) && ordem.indexOf(l) <= ordem.indexOf(ate));
+    return '<ol class="retro-capas entra" style="--i:3">' + livros.map((x, i) => '<li class="g-' + genero(x.livro) + '"><span class="capa" aria-hidden="true"><small>' + (i + 1) + '</small><b>' + CC.esc(sigla(x.livro)) + '</b></span>'
+      + '<span class="cap"><b>' + CC.esc(x.livro) + '</b> ' + CC.plural(x.capitulos, 'capítulo', 'capítulos') + '</span></li>').join('') + '</ol>';
+  }
+  const juntar = (l) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : l[0] || '');
+
   // A lista de cartões de um ano (só os que têm o que mostrar). Cada um: { id, fundo, rotulo
   // (o pequeno, no alto), valor, legenda, desenho, frases[] }.
   function cartoes(m, cels, ano, ate) {
@@ -393,16 +467,39 @@
         frases: m.minutos ? ['Cerca de ' + tempoDeLeitura(m.minutos) + ' de leitura, pela estimativa de cada dia.'] : [] });
     }
     const maisLido = m.livroMaisLido ? m.livroMaisLido.livro : '';
+    if (m.capitulosDoAno) {
+      const pc = (n) => Math.max(1, Math.round((n / m.capitulosDoAno) * 100)) + '%';
+      const g = ordenar(m.generos)[0];
+      c.push({ id: 'generos', fundo: 'palido', rotulo: 'Gêneros da Bíblia', valor: pc(g.capitulos), legenda: 'dos capítulos foram de ' + DE_GENERO[g.nome],
+        desenho: blocosDeGenero(m.generos, m.capitulosDoAno), frases: [m.generos.length === 1 ? 'Um gênero só neste ano.' : CC.plural(m.generos.length, 'gênero', 'gêneros') + ' da Bíblia no seu ano.'] });
+      c.push({ id: 'livros-do-ano', fundo: 'grafite', rotulo: 'Os livros do ano', valor: numero(m.livrosAbertos), legenda: plural(m.livrosAbertos, 'livro aberto no ano', 'livros abertos no ano'),
+        desenho: capas(m.livrosDoAno), frases: [m.livrosDoAno.length === 1 ? 'Por capítulos lidos.' : 'Os ' + m.livrosDoAno.length + ' com mais capítulos lidos.'] });
+    }
     if (m.livros.length) {
-      c.push({ id: 'livros', fundo: 'oliva', rotulo: 'Livros', valor: numero(m.livros.length), legenda: plural(m.livros.length, 'livro terminado', 'livros terminados'), desenho: lombadas(m.livros, maisLido),
-        frases: m.livroMaisLido ? ['O que você mais leu foi ' + maisLido + ', com ' + CC.plural(m.livroMaisLido.capitulos, 'capítulo', 'capítulos') + '.'] : [] });
-    } else if (m.livroMaisLido) {
-      c.push({ id: 'livros', fundo: 'oliva', rotulo: 'O livro mais lido', valor: numero(m.livroMaisLido.capitulos), legenda: plural(m.livroMaisLido.capitulos, 'capítulo de ', 'capítulos de ') + maisLido, desenho: lombadas([maisLido], maisLido), frases: [] });
+      c.push({ id: 'livros', fundo: 'oliva', rotulo: 'Livros terminados', valor: numero(m.livros.length), legenda: plural(m.livros.length, 'livro terminado', 'livros terminados'), desenho: lombadas(m.livros, maisLido),
+        frases: [m.livros.length === 1 ? 'Todos os dias do plano dele lidos.' : 'Todos os dias do plano de cada um lidos.'] });
     }
     if (m.temporadas.length) {
       const ultima = m.temporadas[m.temporadas.length - 1];
       c.push({ id: 'temporadas', fundo: 'grafite', rotulo: 'Temporadas', valor: numero(m.temporadas.length), legenda: plural(m.temporadas.length, 'temporada concluída', 'temporadas concluídas'), desenho: selos(m.temporadas),
         frases: [(m.temporadas.length === 1 ? 'Foi ' : 'A última foi ') + ultima.titulo + ', com o selo ' + ultima.selo + '.'] });
+    }
+    if (m.regioes.length) {
+      const r = m.regioes[0];
+      c.push({ id: 'lugares', fundo: 'salvia', rotulo: 'Onde as histórias se passam', valor: numero(m.regioes.length), legenda: plural(m.regioes.length, 'região', 'regiões'),
+        desenho: pizza(m.regioes, m.capitulosComRegiao),
+        frases: ['A maior parte do que você leu se passa em ' + r.nome + '.', 'Pela região onde se passa a maior parte de cada livro; nas cartas, onde estavam os que receberam.'] });
+    }
+    if (m.pessoas.length) {
+      const p = m.pessoas[0];
+      c.push({ id: 'pessoas', fundo: 'oliva', rotulo: 'Personagens do ano', valor: numero(p.capitulos), legenda: plural(p.capitulos, 'capítulo com ', 'capítulos com ') + p.nome,
+        desenho: listaDePessoas(m.pessoas), frases: ['Pelos capítulos onde a história de cada um aparece.'] });
+    }
+    if (m.autor) {
+      const a = m.autor;
+      c.push({ id: 'autor', fundo: 'grafite', rotulo: 'Autor do ano', valor: numero(a.capitulos), legenda: plural(a.capitulos, 'capítulo escrito por ', 'capítulos escritos por ') + a.nome,
+        desenho: '<span class="retro-inicial entra" style="--i:3" aria-hidden="true">' + CC.esc(a.nome[0]) + '</span>',
+        frases: ['Pela tradição: ' + juntar(a.livros) + '.', 'Livros de autoria incerta ficam fora desta conta.'] });
     }
     if (m.cartas.copias) {
       const k = m.cartas;
@@ -429,6 +526,7 @@
           numeros: linhasDaCelula(a).slice(1), frases: ['Somados, sem nomes. ' + CC.plural(a.pessoas, 'pessoa conta', 'pessoas contam') + ' hoje.'] });
       }
     }
+    if (tem) c.push({ id: 'encerramento', fundo: 'palido', rotulo: 'Para levar', valor: '', pergunta: 'Qual foi o livro que mais falou com você em ' + ano + '?', legenda: '', frases: [] });
     if (tem) c.push({ id: 'resumo', fundo: 'grafite', rotulo: ano + ' na Palavra', valor: '', legenda: '', numeros: linhasMinhas(m).slice(0, 6), frases: [] });
     return c;
   }
@@ -437,7 +535,9 @@
     const idTitulo = 'retro-t-' + i;
     const numeros = (ls, dado) => '<div class="retro-numeros entra" style="--i:2">' + ls.map(([v, r, d]) => '<div ' + dado + d + '><b>' + v + '</b><span>' + CC.esc(r) + '</span></div>').join('') + '</div>';
     let corpo = '<p class="retro-rotulo entra" style="--i:0">' + CC.esc(k.rotulo) + (k.titulo ? '<span>' + CC.esc(k.titulo) + '</span>' : '') + '</p>';
-    if (k.valor) {
+    if (k.pergunta) {
+      corpo += '<h2 class="retro-pergunta entra" style="--i:1" id="' + idTitulo + '">' + CC.esc(k.pergunta) + '</h2>';
+    } else if (k.valor) {
       corpo += '<h2 class="retro-valor entra' + (k.ano ? ' ano' : '') + '" style="--i:1" id="' + idTitulo + '"><b>' + k.valor + '</b>'
         + (k.legenda ? '<span>' + CC.esc(k.legenda) + '</span>' : '') + '</h2>';
     } else {

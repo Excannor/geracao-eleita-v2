@@ -108,3 +108,38 @@
 @media (prefers-reduced-motion: reduce) {
   .retro, .retro * { animation: none !important; transition: none !important; }
 }
+
+/* fase 4: gêneros, lugares, pessoas, livros do ano, autor e a pergunta do fim */
+.retro-pilha { display: grid; gap: 14px; margin: 10px 0 4px; }
+.retro-pilha-barra { display: flex; gap: 3px; height: 34px; overflow: hidden; border-radius: 10px; }
+.retro-pilha-barra i { min-width: 4px; }
+.retro-legenda { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: .9375rem; font-weight: 700; }
+.retro-legenda li { display: flex; align-items: center; gap: 10px; }
+.retro-legenda li i { flex: none; width: 14px; height: 14px; border-radius: 4px; }
+.retro-legenda li b { margin-left: auto; font-weight: 800; }
+.retro-pizza { display: grid; grid-template-columns: 132px minmax(0, 1fr); align-items: center; gap: 18px; margin: 10px 0 4px; }
+.retro-pizza > span { width: 132px; height: 132px; border-radius: 50%; }
+.retro-pizza .retro-legenda { font-size: .875rem; }
+.retro-pessoas { display: grid; gap: 10px; margin: 10px 0 4px; padding: 0; list-style: none; }
+.retro-pessoas li { display: grid; grid-template-columns: minmax(0, 9.5em) minmax(0, 1fr) auto; align-items: center; gap: 10px; font-weight: 700; }
+.retro-pessoas li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.retro-pessoas li i { height: 12px; width: calc(var(--f) * 100%); min-width: 6px; border-radius: 6px; background: var(--r-acento); }
+.retro-pessoas li b { font-weight: 800; }
+.retro-capas { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 10px 0 4px; padding: 0; list-style: none; }
+.retro-capas li { display: grid; gap: 6px; min-width: 0; }
+.retro-capas .capa { position: relative; display: flex; flex-direction: column; justify-content: space-between; aspect-ratio: 2 / 3; padding: 8px 6px; overflow: hidden; border-radius: 4px 8px 8px 4px;
+  background: var(--capa, #c8da8c); color: var(--capa-tinta, #151615); box-shadow: inset 5px 0 0 rgba(0, 0, 0, .18); }
+.retro-capas .capa small { font-size: .6875rem; font-weight: 800; opacity: .7; }
+.retro-capas .capa b { font-size: 1.375rem; font-weight: 800; line-height: 1; letter-spacing: -.02em; }
+.retro-capas .cap { display: grid; color: var(--r-fraca); font-size: .75rem; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.retro-capas .cap b { color: var(--r-tinta); font-weight: 800; }
+.retro-capas .g-0 { --capa: #c8da8c; }
+.retro-capas .g-1 { --capa: #8fa24e; }
+.retro-capas .g-2 { --capa: #dfe8c1; }
+.retro-capas .g-3 { --capa: #5a6b2a; --capa-tinta: #f2f5e6; }
+.retro-capas .g-4 { --capa: #eef0ea; }
+.retro-capas .g-5 { --capa: #b4b9ac; }
+.retro-capas .g-6 { --capa: #a9c06a; }
+.retro-capas .g-7 { --capa: #e9e3d3; }
+.retro-inicial { display: grid; place-items: center; width: 120px; height: 120px; margin: 10px 0 0; border: 3px solid var(--r-acento); border-radius: 50%; color: var(--r-acento); font: 800 4rem/1 var(--fonte-biblia); }
+.retro-cartao .retro-pergunta { margin: 0; color: var(--r-tinta); font: 800 clamp(2rem, 9vw, 2.75rem)/1.12 var(--fonte-ui); letter-spacing: -.02em; }

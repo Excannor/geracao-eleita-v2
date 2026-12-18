@@ -186,3 +186,63 @@ números; imagens por cartão pediriam um desenho em canvas para cada desenho de
 - `ferramentas/teste-retrospectiva.mjs` (45 por tema): as imagens da Ana, da célula e do ano cheio
   saem do aparelho; os 5 números da Ana, sem mapa; o ano cheio com mapa e 5 números; 1080x1920 e as
   faixas de 250px só com o fundo nas três.
+
+## Fase 4 · Dados novos: gêneros, lugares, personagens, livros e autor do ano
+
+Pedido depois de duas referências de retrospectivas literárias (só como ideia, nada copiado). Tudo
+continua contado no aparelho, a partir dos capítulos dos dias do plano lidos no ano (os trechos de
+`plano[].trechos`, capítulo a capítulo). Nada vai ao servidor; o ano da célula não muda.
+
+**As tabelas** ficam em `src/sob-demanda/retrospectiva-dados.js`, que entra na peça antes da tela
+(`PARTES_PECA` no build.mjs). São dados fixos da Bíblia, no formato "Livro 1-5, 9; Outro livro":
+- **gêneros** (8): Lei, Históricos, Poéticos e de sabedoria, Profetas, Evangelhos, Atos, Cartas e
+  Apocalipse, por faixa de livros na ordem do cânon;
+- **regiões**: onde se passa a maior parte de cada livro, com divisão por capítulo onde o livro muda
+  de lugar (Gênesis 1-11 Mesopotâmia, 12-38 Canaã, 39-50 Egito; Êxodo 1-12 Egito; Atos 1-12 e 21-26
+  Galileia e Judeia, 13-20 Ásia Menor e Grécia, 27-28 Roma). Nas cartas, onde estavam os que
+  receberam. **Uma região a mais do que a lista pedida:** "Sinai e deserto", para Êxodo 13-40,
+  Levítico, Números e Deuteronômio; pôr esses livros em Canaã seria falso. Sem região: Jó, Hebreus,
+  Tiago, as cartas de João e Judas. `conteudo/atlas` e `conteudo/mapas` não trazem essa tabela (o
+  atlas tem mapas de viagens; os mapas dos livros têm grupo, autoria e estrutura, não lugar);
+- **autores pela tradição**: Moisés (Gênesis a Deuteronômio), Davi (os salmos com "de Davi" no
+  título, por capítulo), Salomão (Provérbios 1-29, Eclesiastes, Cânticos), Esdras, Neemias, os
+  profetas nos livros deles, Jeremias também em Lamentações, Mateus, Marcos, Lucas (e Atos), João (o
+  evangelho, as cartas e o Apocalipse), Paulo (Romanos a Filemom), Tiago, Pedro e Judas. **Fora**,
+  por autoria incerta: Josué, Juízes, Rute, Samuel, Reis, Crônicas, Ester, Jó, os salmos sem "de
+  Davi", Provérbios 30-31 e Hebreus;
+- **pessoas** (85): os capítulos onde a história de cada uma é contada, tirados do "Onde ler" das
+  notas das pessoas do próprio app, sem as menções de passagem ("citado em"). `plano[].rel.pessoas`
+  não serve: é a lista de links das notas dos livros do dia, cortada em 8 e em ordem alfabética
+  (o dia de Gênesis 9-10 traz Raquel e Boaz, e há um link quebrado "11 - Pessoas").
+  Onde a nota diz "os quatro evangelhos" (Pedro e João apóstolo), ficou só o resto, que é preciso.
+
+**As contas** (`meuAno`, em `detalhesDosCapitulos`): os capítulos por gênero; por região; por
+pessoa (até 5, do maior para o menor, e no empate a ordem da Bíblia); por autor (o do ano só sem
+empate no topo, com os livros dele que a pessoa leu); e os 5 livros com mais capítulos, mais quantos
+livros foram abertos no ano.
+
+**Os cartões novos** (na tela de cartões da fase 2):
+
+| Cartão | Fundo | Número e desenho |
+| --- | --- | --- |
+| gêneros | sálvia pálida | a % do gênero mais lido; uma barra dividida e a legenda com a % de cada um |
+| livros do ano | grafite | livros abertos no ano; 5 capas geradas (a sigla do livro na cor do gênero), com nome e capítulos |
+| lugares | sálvia | quantas regiões; a pizza com a legenda; "Pela região onde se passa a maior parte de cada livro; nas cartas, onde estavam os que receberam." |
+| personagens | oliva | os capítulos com a primeira pessoa; as 5 com uma barra cada; "Pelos capítulos onde a história de cada um aparece." |
+| autor | grafite | os capítulos do autor; a inicial em Literata num círculo; "Pela tradição: (livros)." e "Livros de autoria incerta ficam fora desta conta." |
+| encerramento | sálvia pálida | "Qual foi o livro que mais falou com você em 2026?", sem campo de resposta, antes do resumo |
+
+O cartão "Livros terminados" perdeu a frase do livro mais lido (agora no cartão dos livros do ano),
+e o cartão "O livro mais lido" de quem não terminou nenhum livro saiu pelo mesmo motivo. As legendas
+dos gráficos e a lista de pessoas são texto de verdade para o leitor de tela; só a barra e a pizza
+ficam escondidas dele.
+
+**Testes.**
+- `teste.mjs` (+7, 1713): as tabelas só têm livros da Bíblia e capítulos que existem; os 8 gêneros
+  cobrem os 66 livros em ordem; cada capítulo tem uma região e um autor no máximo; os livros de
+  autoria incerta não têm autor; as contas conferidas à parte com os dias 1 a 20 (gêneros, regiões
+  com Gênesis dividido e Êxodo 1 no Egito, personagens, autor e livros); sem leitura, nenhum cartão
+  novo; o tom dos textos novos. A lista de cartões dos casos de teste ganhou os novos.
+- `ferramentas/teste-retrospectiva.mjs` (46 por tema): os 15 cartões da Ana e os 19 do ano cheio;
+  no ano cheio, a barra dos gêneros, a pizza, 5 personagens, 5 capas, o autor pela tradição e a
+  pergunta; o contraste também da pergunta, das legendas, das pessoas e das capas.

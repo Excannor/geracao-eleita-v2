@@ -2041,7 +2041,7 @@ const historia = (raridades, fonte = 'bau') => ({ eventos: Object.fromEntries(ra
   // o ano da pessoa: contado no aparelho, só do estado dela (peça retrospectiva.js)
   const doc = contexto.document;
   contexto.document = { ...doc, querySelector: () => ({}) };
-  runInContext(readFileSync(join(AQUI, 'src', 'sob-demanda', 'retrospectiva.js'), 'utf8'), contexto, { filename: 'retrospectiva.js' });
+  for (const f of ['retrospectiva-dados.js', 'retrospectiva.js']) runInContext(readFileSync(join(AQUI, 'src', 'sob-demanda', f), 'utf8'), contexto, { filename: f });
   contexto.document = doc;
   const R = CC.retrospectiva;
   // os dias 1 a 20 lidos na segunda a sexta de 2 semanas de março (10 datas), mais o dia 21 em 2025
@@ -2101,8 +2101,8 @@ const historia = (raridades, fonte = 'bau') => ({ eventos: Object.fromEntries(ra
   checar(vazio.diasComAPalavra === 0 && vazio.maiorSequencia === 0 && vazio.minutos === 0 && !vazio.livroMaisLido && !vazio.primeiroDia && !R.linhasMinhas(vazio).length
     && cvazio.length === 1 && /ainda não há leitura marcada/.test(cvazio[0].legenda),
   'retrospectiva v2: sem leitura no ano, nenhum número, e um cartão só (o aviso, sem resumo nem imagem)');
-  checar(cartoesDe(m2).map((k) => k.id).join() === 'abertura,dias,mes,sequencia,plano,capitulos,livros,temporadas,cartas,versiculos,resumo'
-    && cartoesDe(m3).map((k) => k.id).join() === 'abertura,dias,mes,semana,sequencia,plano,capitulos,livros,temporadas,resumo'
+  checar(cartoesDe(m2).map((k) => k.id).join() === 'abertura,dias,mes,sequencia,plano,capitulos,generos,livros-do-ano,livros,temporadas,lugares,pessoas,autor,cartas,versiculos,encerramento,resumo'
+    && cartoesDe(m3).map((k) => k.id).join() === 'abertura,dias,mes,semana,sequencia,plano,capitulos,generos,livros-do-ano,temporadas,lugares,pessoas,autor,encerramento,resumo'
     && cartoesDe(R.meuAno(2026, { ...meu3, marcadoEm: Object.fromEntries(corrida.map((d, i) => [i + 1, '2026-02-0' + (1 + (i % 3))])) }, '2026-12-18')).every((k) => k.id !== 'mes' && k.id !== 'semana'),
   'retrospectiva v2: um cartão por assunto, só com o que existe (sem o mês quando há um mês só, sem o dia da semana com poucas datas) (' + cartoesDe(m2).map((k) => k.id) + ' / ' + cartoesDe(m3).map((k) => k.id) + ')');
   const frases = textoDe(m2);
@@ -2112,6 +2112,50 @@ const historia = (raridades, fonte = 'bau') => ({ eventos: Object.fromEntries(ra
   'retrospectiva v2: as frases dos cartões dizem só o que existe (' + frases.slice(0, 140) + '...)');
   checar(/dias de leitura numa quinta-feira/.test(textoDe(m3)) && /Cerca de \d+ (minutos|horas) de leitura, pela estimativa de cada dia\./.test(textoDe(m3)),
     'retrospectiva v2: o dia da semana e o tempo de leitura nos cartões');
+  // Fase 4: gêneros, lugares, pessoas, livros e autor do ano, das tabelas de retrospectiva-dados.js
+  {
+    const T = CC.RETRO_DADOS;
+    const nomes = CC.LIVROS.map(([l]) => l);
+    const maxCap = {};
+    for (const d of D.plano) for (const t of d.trechos) maxCap[t.livro] = Math.max(maxCap[t.livro] || 0, t.ate);
+    const todas = [...T.REGIOES, ...T.AUTORES, ...T.PESSOAS];
+    const ruins = todas.flatMap((x) => x.trechos.filter(([l, de, ate]) => !nomes.includes(l) || de < 1 || (ate !== T.TODO && (ate < de || ate > maxCap[l]))).map((t) => x.nome + ': ' + t.join(' ')));
+    checar(!ruins.length && T.PESSOAS.length >= 80 && T.AUTORES.length >= 25,
+      'retrospectiva v2: as tabelas da fase 4 só têm livros da Bíblia e capítulos que existem (' + (ruins.slice(0, 3).join('; ') || T.PESSOAS.length + ' pessoas, ' + T.AUTORES.length + ' autores') + ')');
+    const cobre = T.GENEROS.every(([, de, ate], i) => (i === 0 ? nomes.indexOf(de) === 0 : nomes.indexOf(de) === nomes.indexOf(T.GENEROS[i - 1][2]) + 1)) && nomes.indexOf(T.GENEROS[7][2]) === 65
+      && T.GENEROS.map(([g]) => g).join() === 'Lei,Históricos,Poéticos e de sabedoria,Profetas,Evangelhos,Atos,Cartas,Apocalipse';
+    // cada capítulo da Bíblia cai em uma região no máximo, e em um autor no máximo
+    const umSo = (tabela) => nomes.every((l) => { for (let c = 1; c <= maxCap[l]; c++) if (tabela.filter((x) => x.trechos.some(([y, de, ate]) => y === l && c >= de && c <= ate)).length > 1) return false; return true; });
+    checar(cobre && umSo(T.REGIOES) && umSo(T.AUTORES) && T.REGIOES.map((r) => r.nome).join() === 'Mesopotâmia,Egito,Sinai e deserto,Canaã e Israel,Babilônia e Pérsia,Galileia e Judeia,Ásia Menor e Grécia,Roma'
+      && !T.AUTORES.some((a) => a.trechos.some(([l]) => ['Jó', 'Hebreus', 'Rute', 'Ester', 'Juízes', '1 Reis'].includes(l))),
+    'retrospectiva v2: os 8 gêneros cobrem os 66 livros em ordem; cada capítulo tem uma região e um autor no máximo; os livros de autoria incerta não têm autor');
+    // as contas, conferidas à parte com os capítulos dos dias 1 a 20 (todos lidos em 2026 no m2)
+    const caps = [];
+    for (const n of ate(20)) for (const t of D.plano[n - 1].trechos) for (let c = t.de; c <= t.ate; c++) caps.push([t.livro, c]);
+    const conta = (f) => caps.filter(f).length;
+    const gn = (de, a) => conta(([l, c]) => l === 'Gênesis' && c >= de && c <= a);
+    const mt = conta(([l]) => l === 'Mateus');
+    const ex = conta(([l]) => l === 'Êxodo');
+    const regiao = (nome) => (m2.regioes.find((r) => r.nome === nome) || {}).capitulos || 0;
+    checar(m2.capitulosDoAno === caps.length && m2.generos.reduce((x, g) => x + g.capitulos, 0) === caps.length && (m2.generos.find((g) => g.nome === 'Evangelhos') || {}).capitulos === mt
+      && regiao('Mesopotâmia') === gn(1, 11) && regiao('Canaã e Israel') === gn(12, 38) && regiao('Egito') === gn(39, 50) + ex && regiao('Galileia e Judeia') === mt,
+    'retrospectiva v2: os gêneros somam os capítulos do ano, e cada região conta os capítulos dela (Gênesis 1-11 na Mesopotâmia, 12-38 em Canaã, 39-50 e Êxodo 1 no Egito, Mateus na Galileia e Judeia)');
+    const pessoa = (nome) => (m2.pessoas.find((p) => p.nome === nome) || {}).capitulos;
+    checar(m2.pessoas.length === 5 && m2.pessoas.every((p, i) => !i || p.capitulos <= m2.pessoas[i - 1].capitulos) && (pessoa('Jacó') === undefined || pessoa('Jacó') === gn(25, 49))
+      && (pessoa('Jesus') === undefined || pessoa('Jesus') === mt),
+    'retrospectiva v2: até 5 personagens, do mais presente para o menos, pelos capítulos da história de cada um (' + m2.pessoas.map((p) => p.nome + ' ' + p.capitulos).join(', ') + ')');
+    const gTotal = gn(1, 50) + ex;
+    checar(m2.autor && m2.autor.nome === (gTotal > mt ? 'Moisés' : 'Mateus') && m2.autor.capitulos === Math.max(gTotal, mt) && m2.livrosDoAno[0].livro === (gn(1, 50) >= mt ? 'Gênesis' : 'Mateus') && m2.livrosDoAno.length <= 5,
+      'retrospectiva v2: o autor do ano pela tradição (' + (m2.autor && m2.autor.nome) + ') e os livros do ano por capítulos');
+    const soSalmos = R.meuAno(2026, { ...CC.normalizarEstado({}), lidos: [], marcadoEm: {} }, '2026-12-18');
+    checar(!soSalmos.autor && !soSalmos.pessoas.length && !soSalmos.generos.length && !R.cartoes(soSalmos, [], 2026, '').some((k) => ['generos', 'lugares', 'pessoas', 'autor', 'encerramento'].includes(k.id)),
+      'retrospectiva v2: sem leitura, nenhum cartão da fase 4 nem a pergunta do fim');
+    const t4 = R.cartoes(m2, [], 2026, ', até hoje').filter((k) => ['generos', 'livros-do-ano', 'lugares', 'pessoas', 'autor', 'encerramento'].includes(k.id))
+      .map((k) => [k.rotulo, k.valor, k.legenda, k.pergunta || '', ...k.frases].join(' ')).join(' | ');
+    checar(/Pela tradição: /.test(t4) && /autoria incerta ficam fora/.test(t4) && /onde se passa a maior parte de cada livro/.test(t4) && /Qual foi o livro que mais falou com você em 2026\?/.test(t4)
+      && !/[—–!]|jornada|incrível|transforma|poderos|mergulh|épic|faltou|perdeu|deixou de|menos que|mais que/i.test(t4),
+    'retrospectiva v2: os textos da fase 4, calmos e honestos sobre a conta (' + t4.slice(0, 160) + '...)');
+  }
   // a imagem para story (fase 3): até 5 números, os dias com a Palavra na frente; o tempo em horas
   const rotulosStory = (x) => R.numerosDoStory(x).map(([, r]) => r).join(' | ');
   const semCinco = { ...m2, minutos: 150, livros: [], temporadas: [], maiorSequencia: 0 };
